@@ -1,5 +1,7 @@
 package frc.robot;
 
+import edu.wpi.first.math.MathUtil;
+
 public final class Utils {
     private Utils() {}
 
@@ -10,5 +12,9 @@ public final class Utils {
 
     public static double deadband(double value, double deadband) {
         return Math.abs(value) < deadband ? 0.0 : value;
+    }
+
+    public static double wrapHalfRotation(double rotations) {
+        return MathUtil.inputModulus(rotations, -0.5, 0.5);
     }
 }

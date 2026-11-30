@@ -28,6 +28,7 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
+import frc.robot.Utils;
 import java.util.List;
 
 public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule {
@@ -161,12 +162,12 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
             double rawEncoderValue = adjustedEncoderValue - offset;
 
             // Wrap into [-0.5, 0.5) so MagnetOffset is guaranteed within Phoenix 6's [-1.0, 1.0] bounds
-            steerEncoderConfig.MagnetSensor.MagnetOffset = MathUtil.inputModulus(-rawEncoderValue, -0.5, 0.5);
+            steerEncoderConfig.MagnetSensor.MagnetOffset = Utils.wrapHalfRotation(-rawEncoderValue);
             StatusCode applyStatus = moduleEncoder.getConfigurator().apply(steerEncoderConfig);
 
             // Wait past any in-flight CAN frame so verification reads the post-config angle
             encoderAbsolutePosition.waitForUpdate(0.1);
-            double newZero = MathUtil.inputModulus(encoderAbsolutePosition.waitForUpdate(0.1).getValueAsDouble(), -0.5, 0.5);
+            double newZero = Utils.wrapHalfRotation(encoderAbsolutePosition.waitForUpdate(0.1).getValueAsDouble());
             steerMotorEncoder.setPosition(newZero);
 
             if (applyStatus.isOK() && Math.abs(newZero) < 0.01) {
@@ -182,8 +183,8 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
         // Re-sync NEO steer encoder to CANcoder while disabled to heal boot-order races or backlash drift
         if (DriverStation.isDisabled() && moduleEncoder.isConnected()) {
             double absRot = getModuleAngRotations();
-            double relRot = MathUtil.inputModulus(steerMotorEncoder.getPosition(), -0.5, 0.5);
-            if (Math.abs(MathUtil.inputModulus(absRot - relRot, -0.5, 0.5)) > 0.01) {
+            double relRot = Utils.wrapHalfRotation(steerMotorEncoder.getPosition());
+            if (Math.abs(Utils.wrapHalfRotation(absRot - relRot)) > 0.01) {
                 steerMotorEncoder.setPosition(absRot);
             }
         }
@@ -200,10 +201,8 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
 
     @Override
     public double getModuleAngRotations() {
-        return MathUtil.inputModulus(
-            BaseStatusSignal.getLatencyCompensatedValueAsDouble(encoderAbsolutePosition, encoderVelocity),
-            -0.5,
-            0.5
+        return Utils.wrapHalfRotation(
+            BaseStatusSignal.getLatencyCompensatedValueAsDouble(encoderAbsolutePosition, encoderVelocity)
         );
     }
 
