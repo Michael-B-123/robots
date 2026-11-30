@@ -1,116 +1,64 @@
-// Copyright (c) FIRST and other WPILib contributors.
-// Open Source Software; you can modify and/or share it under the terms of
-// the WPILib BSD license file in the root directory of this project.
-
 package frc.robot;
 
+import com.pathplanner.lib.auto.AutoBuilder;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
-import frc.robot.Subsystems.Climber;
-import frc.robot.Subsystems.CoralHandler.CoralHandler;
-import frc.robot.Subsystems.DrivetrainSubsystem;
-import frc.robot.Subsystems.Processor;
+import frc.robot.Subsystems.Blinkin;
+import frc.robot.Subsystems.Drivetrain;
+import frc.robot.Subsystems.SubsystemToggle;
 
 public class RobotContainer {
+    public final CommandXboxController driveController = new CommandXboxController(0);
+    public final CommandXboxController coDriveController = new CommandXboxController(1);
 
-  //private Robot robot;
+    private final Trigger xButton = driveController.x();
+    private final Trigger bButton = driveController.b();
 
-  
-  private final Climber climber = new Climber(Constants.Climber.MotorID);
-  private final CoralHandler elevator = new CoralHandler(Constants.Elevator.Lift.MotorID,Constants.Elevator.Arm.MotorID,Constants.Elevator.Intake.MotorID,Constants.Elevator.Intake.sensorPort);
-  private final Processor processor = new Processor();
-  public final DrivetrainSubsystem drivetrain = new DrivetrainSubsystem(Constants.Modules.moduleArray);
-  SendableChooser<Command> m_chooser = new SendableChooser<>();
+    public final Drivetrain drivetrain = new Drivetrain(Constants.Modules.createModuleArray(), driveController);
+    public final Blinkin blinkin = new Blinkin(0, Constants.Blinkin.SolidColors.WHITE.value);
+    @SuppressWarnings("unused")
+    private final SubsystemToggle blinkinToggle = new SubsystemToggle("Blinkin", blinkin, true);
 
+    private final SendableChooser<Command> autoChooser;
 
-  public CommandXboxController DriveController = new CommandXboxController(0);
-  CommandXboxController coDriveController = new CommandXboxController(1);
-  CommandXboxController ohShitController = new CommandXboxController(2);
-   //Trigger xButton = DriveController.x();  
-  //Trigger yButton = DriveController.y();  
-  //Trigger bButton = DriveController.b();  
-  //Trigger ltrigger = DriveController.leftTrigger();
-  //Trigger rtrigger = DriveController.rightTrigger();
-  //Trigger noteAquired = new Trigger(IntakeSubsystem.getInstance()::getHasNote);
-  //Trigger dPadUp = DriveController.povUp();
-  //Trigger dPadDown = DriveController.povDown();
-  Trigger DriverDpadUp = DriveController.povUp();
-  Trigger DriverDpadDn = DriveController.povDown();
-  Trigger dpadup = coDriveController.povUp();
-  Trigger dpaddn = coDriveController.povDown();
-  Trigger dpadr = coDriveController.povRight();
-  Trigger dpadl = coDriveController.povLeft();
-  Trigger lsb = coDriveController.leftStick();
-  Trigger rsb = coDriveController.rightStick();
-  Trigger y = coDriveController.y();
-  Trigger x = coDriveController.x();
-  Trigger a = coDriveController.a();
-  Trigger b = coDriveController.b();
-  Trigger lb = coDriveController.leftBumper();
-  Trigger rb = coDriveController.rightBumper();
-  Trigger rt = coDriveController.rightTrigger();
-  Trigger lt = coDriveController.leftTrigger();
-  Trigger manualUp = ohShitController.leftTrigger();
-  Trigger manualDn = ohShitController.rightTrigger();
-  Trigger manualDpadLeft = ohShitController.povLeft();
-  Trigger manualDpadRight = ohShitController.povRight();
-  Trigger manualY = ohShitController.y();
-  Trigger manualA = ohShitController.a();
-  Trigger manualX = ohShitController.x();
-  public RobotContainer() {
+    public RobotContainer() {
+        configureBindings();
 
-    //robot = new_robot;
-    configureBindings();
-    //m_chooser.setDefaultOption("taxi", robot.taxi);
-    //m_chooser.addOption("shoot", robot.shoot);
-    //m_chooser.addOption("shoot and taxi", robot.shoot.andThen(robot.taxi));
-    //SmartDashboard.putData(m_chooser);
-  }
+        if (AutoBuilder.isConfigured()) {
+            autoChooser = AutoBuilder.buildAutoChooser();
+        } else {
+            autoChooser = new SendableChooser<>();
+            autoChooser.setDefaultOption("None", Commands.none());
+        }
 
-  private void configureBindings() {
-  //drivetrain.setDefaultCommand(new DriveFieldRelative(drivetrain, DriveController));
-  
-  manualUp.whileTrue(elevator.manualUp());
-  manualDn.whileTrue(elevator.manualDown());
-  manualDpadRight.whileTrue(elevator.manualOut());
-  manualDpadLeft.whileTrue(elevator.manualIn());  
-  manualY.whileTrue(elevator.manualIntake());
-  manualA.whileTrue(elevator.manualShoot());
-  manualX.whileTrue(elevator.manualSlowShoot());
+        SmartDashboard.putData("Auto chooser", autoChooser);
+        SmartDashboard.putString("Active Robot", RobotIdentity.getRobot().name());
+        SmartDashboard.putData(CommandScheduler.getInstance());
+    }
 
-  rt.whileTrue(elevator.intakeAndHold());
-  rt.onFalse(elevator.idle());
-  dpadup.onTrue(elevator.gotoL4());
-  dpaddn.onTrue(elevator.gotoL1());
-  dpadl.onTrue(elevator.gotoL2());
-  dpadr.onTrue(elevator.gotoL3());
-  lsb.onTrue(elevator.release());
-  rsb.onTrue(elevator.idle());
-  rb.whileTrue(processor.manualDown());
-  lb.whileTrue(processor.manualUp());
-  x.whileTrue(processor.manualIn());
-  b.whileTrue(processor.manualOut());
+    private void configureBindings() {
+        // Rising-edge gyro reset (fires once per press, works while disabled)
+        driveController.start().onTrue(Commands.runOnce(drivetrain::resetGyro).ignoringDisable(true));
 
+        coDriveController.povUp().whileTrue(drivetrain.sysIdQuasistaticForward());
+        coDriveController.povDown().whileTrue(drivetrain.sysIdQuasistaticReverse());
+        coDriveController.povRight().whileTrue(drivetrain.sysIdDynamicForward());
+        coDriveController.povLeft().whileTrue(drivetrain.sysIdDynamicReverse());
 
-  DriverDpadUp.whileTrue(climber.climbCommand());
-  DriverDpadDn.whileTrue(climber.releaseCommand());
+        if (RobotIdentity.isScrappy() || Constants.USE_TEST_FIELD) {
+            xButton.whileTrue(drivetrain.aimAtTag(6, new Translation2d(-1, 0), Rotation2d.fromDegrees(-180)));
+            bButton.whileTrue(drivetrain.aimAtTagPP(6, new Translation2d(-1, 0), Rotation2d.fromDegrees(-180)));
+        }
+    }
 
-    //xButton.onTrue(new IntakeSetAng(IntakeAng.Speaker));
-    //yButton.onTrue(new IntakeSetAng(IntakeAng.Amp));
-    //bButton.onTrue(new IntakeSetAng(IntakeAng.Extended));
-
-    //ltrigger.and(noteAquired.negate())
-    //  .whileTrue(new IntakeSetSpeed(IntakeSpeed.In));
-    //rtrigger.and(IntakeSubsystem.getInstance()::getAtSetpoint)
-    //  .whileTrue(new IntakeSetSpeed(IntakeSpeed.Out));
-
-    
-
-    //dPadUp.onTrue(new ClimberExtend());
-    //dPadDown.onTrue(new ClimberRetract());
-}
-
-  
+    public Command getAutonomousCommand() {
+        return autoChooser.getSelected();
+    }
 }

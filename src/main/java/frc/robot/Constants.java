@@ -1,81 +1,201 @@
 package frc.robot;
 
+import com.ctre.phoenix6.CANBus;
+import edu.wpi.first.apriltag.AprilTag;
+import edu.wpi.first.apriltag.AprilTagFieldLayout;
+import edu.wpi.first.apriltag.AprilTagFields;
+import edu.wpi.first.math.Matrix;
+import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.math.geometry.Pose3d;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation2d;
-import frc.robot.Subsystems.swerveModule;
+import edu.wpi.first.math.geometry.Translation3d;
+import edu.wpi.first.math.numbers.N1;
+import edu.wpi.first.math.numbers.N3;
+import edu.wpi.first.math.util.Units;
+import frc.robot.Subsystems.SparkMaxSwerveModule;
+import frc.robot.Subsystems.SwerveModule;
+import frc.robot.Subsystems.TalonFXSwerveModule;
 
-public class Constants {
+import java.util.List;
 
-    public static final double Delta = 1e-2;
-    
+public final class Constants {
+
+    // Isolated nested class so RobotIdentity.getRobot() can read defaults without triggering Constants.<clinit>
+    public static final class Identity {
+        public static final RobotIdentity SIMULATION_ROBOT = RobotIdentity.MAIN_2026;
+        public static final RobotIdentity FALLBACK_ROBOT = RobotIdentity.MAIN_2026;
+    }
+
+    public static final double DutyCycleToVoltage = 12.0;
+    public static final double controllerDeadband = 0.15;
+
+    // CTRE CAN Bus & Status Signal Update Frequencies (Hz)
+    // CANcoders, Pigeon 2, Scrappy's CANrange, and Main's TalonFXs are all on the CANivore ("*")
+    public static final CANBus RobotCANBus = new CANBus("*");
+    public static final double OdometrySignalFrequencyHz = 250.0;
+    public static final double TelemetrySignalFrequencyHz = 50.0;
+
+    // Feature flags resolved by roboRIO serial number
+    public static final boolean HAS_CANRANGE = RobotIdentity.isScrappy();
+    public static final boolean USE_TEST_FIELD = false; // Set true when testing Tag 6 in shop
+
+    // Chassis geometry in inches -> meters: Scrappy = 15.0" x 15.0" | Main 2026 = 18.16" deep x 25.25" wide
+    public static final double wheelBase = RobotIdentity.isScrappy()
+        ? Units.inchesToMeters(15.0)
+        : Units.inchesToMeters(18.16);
+
+    public static final double trackWidth = RobotIdentity.isScrappy()
+        ? Units.inchesToMeters(15.0)
+        : Units.inchesToMeters(25.25);
+
     public static final Translation2d[] moduleLocations = {
-        new Translation2d(-0.29845,0.29845),  //front right ++
-        new Translation2d(-0.29845,-0.29845), //front left  -+
-        new Translation2d(0.29845,-0.29845),  //rear left   --
-        new Translation2d(0.29845,0.29845)  //rear right  +-
+        new Translation2d(wheelBase / 2.0, trackWidth / 2.0),   // Front Left  ++
+        new Translation2d(wheelBase / 2.0, -trackWidth / 2.0),  // Front Right +-
+        new Translation2d(-wheelBase / 2.0, trackWidth / 2.0),  // Rear Left   -+
+        new Translation2d(-wheelBase / 2.0, -trackWidth / 2.0)  // Rear Right  --
     };
-    //velocity constranints for swerve desaturate
-    public static final double DriveBaseRadius = 0.42207203769;
-    public static final double attainableMaxModuleSpeedMPS = 4.572;
-    public static final double attainableMaxTranslationalSpeedMPS = attainableMaxModuleSpeedMPS;
-    public static final double attainableMaxRotationalVelocityRPS = attainableMaxModuleSpeedMPS/DriveBaseRadius;
 
-    public static final int PigeonID = 22;   
+    // Velocity constraints for swerve desaturation (4.572 m/s verified empirically on Scrappy)
+    public static final double DriveBaseRadius = moduleLocations[0].getNorm();
+    public static final double attainableMaxModuleSpeedMPS = 4.572; // 15 ft/s
+    public static final double attainableMaxRotationalVelocityRPS = attainableMaxModuleSpeedMPS / DriveBaseRadius;
 
-    public static double controllerDeadband = 0.15; 
+    // Shared CAN IDs
+    public static final int PigeonID = 13;
 
-    public interface Modules{
-            public static final double SpeedKP = 0.001, SpeedKI = 0, SpeedKD = 0.0005;
-            public static final double SteerKP = 1.5, SteerKI = 0, SteerKD = 0;
-        
-            public static final int FrontLeftDriveID   = 4, FrontLeftSteerID   = 5, FrontLeftEncoderID = 6;
-			public static final double FrontLeftEncoderOffset = -0.456;//-0.423340 rotations raw = 0.000000 rotations
-            // public static final double FrontLeftEncoderOffset = 0;
+    // CANrange (Scrappy, on CANivore)
+    public static final int CANRangeID = 14;
+    public static final double ProximityThreshold = 1.0;
+    public static final double ProximityHysteresis = 0.01;
+    public static final double CANRangeToCenter = 0.25;
 
-            public static final int FrontRightDriveID   = 1, FrontRightSteerID   = 2, FrontRightEncoderID = 3;
-            public static final double FrontRightEncoderOffset = -0.347;//0.484131 rotations raw = -0.000244 rotations
-            // public static final double FrontRightEncoderOffset = 0;
+    public static final class Modules {
+        // Set false to run pure PID + acceleration limit on steering profiles (kV = 0)
+        public static final boolean USE_STEER_FEEDFORWARD = true;
 
-            public static final int RearLeftDriveID   = 7, RearLeftSteerID   = 8, RearLeftEncoderID = 9;
-            public static final double RearLeftEncoderOffset = 0.386;//0.283691 rotations raw = -0.000244 rotations
-            // public static final double RearLeftEncoderOffset = 0;
+        // Scrappy (SDS MK4i L2 + NEO 1.0 + 4" Colson wheels)
+        public static final double ScrappyWheelDiameterMeters = Units.inchesToMeters(4.0);
+        public static final double ScrappyWheelCircumferenceMeters = ScrappyWheelDiameterMeters * Math.PI;
+        public static final double ScrappyDriveGearRatio = 1.0 / 6.75;
+        public static final double ScrappyDrivePositionConversionFactor = ScrappyWheelCircumferenceMeters * ScrappyDriveGearRatio;
+        public static final double ScrappyDriveVelocityConversionFactor = ScrappyDrivePositionConversionFactor / 60.0;
 
-            public static final int RearRightDriveID   = 10, RearRightSteerID   = 11, RearRightEncoderID = 12;
-            public static final double RearRightEncoderOffset = 0.131;//0.448730 rotations raw = 0.000244 rotations
-            // public static final double RearRightEncoderOffset = 0;
+        // MK4i 150/7:1 azimuth reduction. Both position (rot) and velocity (RPM) use the exact gear ratio so
+        // SPARK MAXMotion's native RPM-to-rotations integrator stays synchronized (no 60x mismatch).
+        public static final double ScrappySteerGearRatio = 1.0 / (150.0 / 7.0);
+        public static final double ScrappySteerPositionConversionFactor = ScrappySteerGearRatio; // mechanism rotations
+        public static final double ScrappySteerVelocityConversionFactor = ScrappySteerGearRatio; // mechanism RPM
 
-        swerveModule[] moduleArray = new swerveModule[] {
-            new swerveModule(FrontRightDriveID,FrontRightSteerID,FrontRightEncoderID,FrontRightEncoderOffset),
-            new swerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID, FrontLeftEncoderOffset),
-            new swerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID, RearLeftEncoderOffset),
-            new swerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID, RearRightEncoderOffset)
-        };
-        
+        public static final double ScrappySteerMaxMechanismRPM = 5676.0 * ScrappySteerGearRatio; // ~264.88 RPM
+        public static final double ScrappySteerKP = 1.5, ScrappySteerKI = 0, ScrappySteerKD = 0;
+        // REVLib 2026 FeedForwardConfig.kV is in Volts per converted velocity unit (Volts / mechanism RPM)
+        public static final double ScrappySteerKV = USE_STEER_FEEDFORWARD
+            ? (DutyCycleToVoltage / ScrappySteerMaxMechanismRPM)
+            : 0.0;
+        public static final double ScrappyMaxMotionCruiseVelocityRPM = 250.0;
+        public static final double ScrappyMaxMotionMaxAccelRPMPerSec = 5000.0; // ~83.3 rot/s^2
+        public static final double ScrappyMaxMotionAllowedErrorRot = 0.005;
+
+        // Main 2026 (SDS MK5n R3 + Kraken X60 drive / Kraken X44 steer + 4" Molded Spike wheels)
+        public static final double MainWheelDiameterMeters = Units.inchesToMeters(4.0);
+        public static final double MainWheelCircumferenceMeters = MainWheelDiameterMeters * Math.PI;
+        public static final double MainDriveGearRatio = 1.0 / 5.27;
+        public static final double MainDrivePositionConversionFactor = MainWheelCircumferenceMeters * MainDriveGearRatio;
+        public static final double MainDriveSensorToMechanismRatio = 1.0 / MainDrivePositionConversionFactor;
+
+        // MK5n azimuth reduction is 287/11:1 (~26.0909:1); CANcoder is on the 1:1 azimuth output shaft
+        public static final double MainSteerRotorToSensorRatio = 287.0 / 11.0;
+        public static final double MainSteerSensorToMechanismRatio = 1.0;
+        public static final double MainSteerMaxMechanismRPS = 125.5 / MainSteerRotorToSensorRatio; // ~4.81 rot/s
+
+        public static final double MainSteerKP = 1.5 * DutyCycleToVoltage, MainSteerKI = 0, MainSteerKD = 0;
+        public static final double MainSteerKV = USE_STEER_FEEDFORWARD
+            ? (DutyCycleToVoltage / MainSteerMaxMechanismRPS)
+            : 0.0;
+        public static final double MainMotionMagicCruiseVelocityRPS = 4.5;
+        public static final double MainMotionMagicAccelerationRPS2 = 90.0;
+
+        public static final double DriveMotorsLowSupplyCurrentLimit = 40;
+        public static final double DriveMotorsHighSupplyCurrentLimit = 60;
+        public static final double DriveMotorsHighSupplyCurrentSeconds = 1;
+        public static final double SteerMotorsSupplyCurrentLimit = 20;
+
+        // Shared Swerve CAN IDs
+        public static final int FrontLeftDriveID  = 4, FrontLeftSteerID  = 5, FrontLeftEncoderID  = 6;
+        public static final int FrontRightDriveID = 1, FrontRightSteerID = 2, FrontRightEncoderID = 3;
+        public static final int RearLeftDriveID   = 7, RearLeftSteerID   = 8, RearLeftEncoderID   = 9;
+        public static final int RearRightDriveID  = 10, RearRightSteerID = 11, RearRightEncoderID = 12;
+
+        public static SwerveModule[] createModuleArray() {
+            if (RobotIdentity.isScrappy()) {
+                return new SwerveModule[] {
+                    new SparkMaxSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
+                    new SparkMaxSwerveModule(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
+                    new SparkMaxSwerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
+                    new SparkMaxSwerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
+                };
+            }
+            return new SwerveModule[] {
+                new TalonFXSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
+                new TalonFXSwerveModule(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
+                new TalonFXSwerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
+                new TalonFXSwerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
+            };
+        }
     }
-                //TODO not really a todo, but i had to name it this way or java got mad at me
-    public interface Pconstants{ //TODO figure out the real values for this section 
 
-        public static final double IntakeSpeed = 0;
-        public static final double ShootSpeed = 0;
-        
+    public static final class Drivetrain {
+        public static final double TranslationKP = 5.0;
+        public static final double RotationKP = 1.5;
 
-        public static final int AngMotorID = 16, ShootMotorID = 15, PingChannel = 0, EchoChannel = 1;
+        public static final class Odometry {
+            public static final double PositionStdDev = 0.1;
+            public static final double AngleStdDev = 0.05;
+        }
 
-        public static final double ControllerTolerance = 1;//degrees 
-        public static final double ControllerKP = 0.02, ControllerKI = 0, ControllerKD = 0;
+        public record CameraConfig(String name, Transform3d transform) {}
 
-        //public static final double DistanceSensorThreshold = 0;
+        public static final List<CameraConfig> Cameras = RobotIdentity.isScrappy()
+            ? List.of(
+                new CameraConfig("Front", new Transform3d(
+                    new Translation3d(0.3175, 0, 0.23495),
+                    new Rotation3d(0, 0, 0))),
+                new CameraConfig("Left", new Transform3d(
+                    new Translation3d(0.1524, 0.1778, 0.22225),
+                    new Rotation3d(0, -0.610865, 0.785398))),
+                new CameraConfig("Right", new Transform3d(
+                    new Translation3d(0.1524, -0.1778, 0.22225),
+                    new Rotation3d(0, -0.610865, -0.785398)))
+            )
+            : List.of(
+                new CameraConfig("front", new Transform3d(
+                    new Translation3d(0.0889, -0.00635, 0.47625),
+                    new Rotation3d(0, 0, 0)))
+            );
 
-        public static final double scoreAng = 25;
-        public static final double ExtendedAngle = 0.78;
-        public static final double retractedAngle = 0.95;
-        public static final double transportAngle = 0.9;
-        public static int angID = 13;
-        public static int intakeID = 14;
-        public static int algaeSensorPort = 0;
+        public static final double autoAimDeadband = 0.05;
+        public static final double TeleportationFilterMeters = 5.0;
 
-    }
+        public static final List<AprilTag> TestTags = List.of(
+            new AprilTag(6, new Pose3d(
+                new Translation3d(5, 5, 0.3),
+                new Rotation3d(0, 0, Rotation2d.fromDegrees(180).getRadians())
+            ))
+        );
 
-    public interface Drivetrain {
+        public static final AprilTagFieldLayout FieldLayout = USE_TEST_FIELD
+            ? new AprilTagFieldLayout(TestTags, 10, 10)
+            : AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltWelded);
+
+        public static final Matrix<N3, N1> SingleTagStdDevs = USE_TEST_FIELD
+            ? VecBuilder.fill(0.1, 0.1, 0.1)
+            : VecBuilder.fill(0.1, 0.1, 999999);
+
+        public static final Matrix<N3, N1> MultiTagStdDevs = VecBuilder.fill(0.05, 0.05, 0.8);
+
         public static final double TranslationPow = 3;
         public static final double RotationPow = 3;
 
@@ -83,87 +203,31 @@ public class Constants {
         public static final double SlowFactorOffset = 1;
     }
 
-    public interface Shooter{
+    public static final class Blinkin {
+        public enum SolidColors {
+            HOT_PINK(0.57), DARK_RED(0.59), RED(0.61), RED_ORANGE(0.63),
+            ORANGE(0.65), GOLD(0.67), YELLOW(0.69), LAWN_GREEN(0.71),
+            LIME(0.73), DARK_GREEN(0.75), GREEN(0.77), BLUE_GREEN(0.79),
+            AQUA(0.81), SKY_BLUE(0.83), DARK_BLUE(0.85), BLUE(0.87),
+            BLUE_VIOLET(0.89), VIOLET(0.91), WHITE(0.93), GRAY(0.95),
+            DARK_GRAY(0.97), BLACK(0.99);
 
-        public static final int aID = 13,bID = 14;
-		public static final double MaxSpeed = 1.00;//percent
-        
-    }
-
-    public interface Climber{
-        public static final int MotorID = 19;
-        
-        public static final int CurrentLimit = 80;
-
-        public static final double ClimbSpeed = -1.0;
-        public static final double ReleaseSpeed = 1.0;
-        public static final double BrakeSpeed = 0.0;
-    }
-
-    public interface Elevator {
-
-        public interface Lift {
-            public static final int MotorID = 15;
-            public static final double kFastP = .08/2000;
-            public static final double kFastI = .065/2000;
-            public static final double kFastD = 0.0025/2000;
-            public static final double kSlowP = .16/2000;
-            public static final double kSlowI = 0.655/2000;
-            public static final double kSlowD = 0.003/2000;
-
-            public static final double IdlePosition = 0;
-            public static final double IntakePosition = 650;
-            public static final double L1PrepPosition = 2850;
-            public static final double A1PrepPosition = 2;
-            public static final double L2PrepPosition = 4850; // 7
-            public static final double A2PrepPosition = 0;
-            public static final double L3PrepPosition = 6850;
-            public static final double L4FastPrepPosition = 0;
-            public static final double L4PrepPosition = 7130;
-            public static final double L4ReleasePosition = 0;
-            
+            public final double value;
+            SolidColors(double value) {this.value = value;}
         }
 
-
-        public static interface Arm {
-            public static final int MotorID = 18;
-            public static final double kP = 1.75*2/3;
-            public static final double kI = 0;
-            public static final double kD = 0.0;
-
-            public static final double IdlePosition = 0.74;
-            public static final double IntakePosition = 0.74;
-            public static final double L1PrepPosition = 0.4;
-            public static final double A1PrepPosition = 0.7;
-            public static final double L2PrepPosition = .42; // .4
-            public static final double A2PrepPosition = 0;
-            public static final double L3PrepPosition = 0.43;
-            public static final double L4PrepPosition = .65;
-
-            public static final double A1ReleasePosition = 0;
-            public static final double A2ReleasePosition = 0;
+        public enum Strobe {
+            RED(-0.11), BLUE(-0.09), GOLD(-0.07), WHITE(-0.05), COLOR1(0.15), COLOR2(0.35);
+            public final double value;
+            Strobe(double value) {this.value = value;}
         }
 
-        public interface  Intake{
-            public static final int MotorID = 17;
-            public static final double IntakeSpeed = 0.3;
-            public static final double IntakeTimeout = 5;
-            public static final double HoldSpeed = 0;
-            public static final int sensorPort = 1;
-            public static final double ReleaseSpeed = -0.3;
-            public static final double SlowReleaseSpeed = -0.1;
-            public static final double AlgaeSpeed = 0;
-            public static final double ReleaseTime = 1;
+        public enum Heartbeat {
+            RED(-0.25), BLUE(-0.23), WHITE(-0.21), GRAY(-0.19),
+            COLOR1SLOW(0.03), COLOR1MEDIUM(0.05), COLOR1FAST(0.07),
+            COLOR2SLOW(0.23), COLOR2MEDIUM(0.25), COLOR2FAST(0.27);
+            public final double value;
+            Heartbeat(double value) {this.value = value;}
         }
-
-    
     }
-
-    public interface Motion {
-            public static final double translationKP = 0.02, translationKI = 0, translationKD = 0;
-            public static final double rotationKP = 0.02, rotationKI = 0, rotationKD = 0;
-    }
-
 }
-
-

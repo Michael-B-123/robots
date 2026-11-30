@@ -1,7 +1,14 @@
 package frc.robot;
 
-public class Utils {
-    public static boolean IsDoubleApproximately(double left, double right, double sigma){
-        return left >= right - sigma && left <= right + sigma;
+public final class Utils {
+    private Utils() {}
+
+    public static double roundToPlaces(double value, int decimalPlaces) {
+        double scale = Math.pow(10, decimalPlaces);
+        return Math.round(value * scale) / scale;
+    }
+
+    public static double deadband(double value, double deadband) {
+        return Math.abs(value) < deadband ? 0.0 : value;
     }
 }
