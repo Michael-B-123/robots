@@ -201,10 +201,18 @@ public final class Constants {
 
         public static final double SlowFactor = 3;
         public static final double SlowFactorOffset = 1;
+
+        public static final double TranslationMaxAccelMPS2 = 25.0;
+        public static final double RotationMaxAccelRadPS2 = 50.0;
     }
 
     public static final class Blinkin {
-        public enum SolidColors {
+        public interface BlinkinPattern {
+            double getValue();
+            String name();
+        }
+
+        public enum SolidColors implements BlinkinPattern {
             HOT_PINK(0.57), DARK_RED(0.59), RED(0.61), RED_ORANGE(0.63),
             ORANGE(0.65), GOLD(0.67), YELLOW(0.69), LAWN_GREEN(0.71),
             LIME(0.73), DARK_GREEN(0.75), GREEN(0.77), BLUE_GREEN(0.79),
@@ -214,20 +222,23 @@ public final class Constants {
 
             public final double value;
             SolidColors(double value) {this.value = value;}
+            @Override public double getValue() {return value;}
         }
 
-        public enum Strobe {
+        public enum Strobe implements BlinkinPattern {
             RED(-0.11), BLUE(-0.09), GOLD(-0.07), WHITE(-0.05), COLOR1(0.15), COLOR2(0.35);
             public final double value;
             Strobe(double value) {this.value = value;}
+            @Override public double getValue() {return value;}
         }
 
-        public enum Heartbeat {
+        public enum Heartbeat implements BlinkinPattern {
             RED(-0.25), BLUE(-0.23), WHITE(-0.21), GRAY(-0.19),
             COLOR1SLOW(0.03), COLOR1MEDIUM(0.05), COLOR1FAST(0.07),
             COLOR2SLOW(0.23), COLOR2MEDIUM(0.25), COLOR2FAST(0.27);
             public final double value;
             Heartbeat(double value) {this.value = value;}
+            @Override public double getValue() {return value;}
         }
     }
 }

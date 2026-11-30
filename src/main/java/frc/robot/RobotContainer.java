@@ -22,7 +22,7 @@ public class RobotContainer {
     private final Trigger bButton = driveController.b();
 
     public final Drivetrain drivetrain = new Drivetrain(Constants.Modules.createModuleArray(), driveController);
-    public final Blinkin blinkin = new Blinkin(0, Constants.Blinkin.SolidColors.WHITE.value);
+    public final Blinkin blinkin = new Blinkin(0, Constants.Blinkin.SolidColors.WHITE);
     @SuppressWarnings("unused")
     private final SubsystemToggle blinkinToggle = new SubsystemToggle("Blinkin", blinkin, true);
 

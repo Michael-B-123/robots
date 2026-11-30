@@ -85,11 +85,9 @@ public class Drivetrain extends SubsystemBase {
     public final SwerveModule[] modules;
     private final SwerveDriveKinematics kinematics;
 
-    private static final double TRANSLATION_MAX_ACCEL_MPS2 = 25.0;
-    private static final double ROTATION_MAX_ACCEL_RAD_PS2 = 50.0;
-    private final SlewRateLimiter translationXLimiter = new SlewRateLimiter(TRANSLATION_MAX_ACCEL_MPS2);
-    private final SlewRateLimiter translationYLimiter = new SlewRateLimiter(TRANSLATION_MAX_ACCEL_MPS2);
-    private final SlewRateLimiter rotationLimiter = new SlewRateLimiter(ROTATION_MAX_ACCEL_RAD_PS2);
+    private final SlewRateLimiter translationXLimiter = new SlewRateLimiter(Constants.Drivetrain.TranslationMaxAccelMPS2);
+    private final SlewRateLimiter translationYLimiter = new SlewRateLimiter(Constants.Drivetrain.TranslationMaxAccelMPS2);
+    private final SlewRateLimiter rotationLimiter = new SlewRateLimiter(Constants.Drivetrain.RotationMaxAccelRadPS2);
 
     private final PIDController visionForwardBackController = new PIDController(Constants.Drivetrain.TranslationKP, 0, 0);
     private final PIDController visionSidewaysController = new PIDController(Constants.Drivetrain.TranslationKP, 0, 0);
