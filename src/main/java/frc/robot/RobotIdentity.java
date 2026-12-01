@@ -6,7 +6,7 @@ import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.RobotController;
 
 public enum RobotIdentity {
-    SCRAPPY("SCRAPPY_SERIAL_HERE"),
+    SCRAPPY("03282B91"),
     MAIN_2026("MAIN_SERIAL_HERE");
 
     public final String serialNumber;
