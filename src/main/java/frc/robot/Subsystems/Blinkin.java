@@ -24,7 +24,7 @@ public class Blinkin extends SubsystemBase {
     public void setColor(BlinkinPattern color) {
         currentColor = color;
         blinkin.set(color.getValue());
-        SmartDashboard.putString("Blinkin/Color", currentColor.name());
+        SmartDashboard.putString("Blinkin Color", currentColor.name());
     }
 
     public void turnOffLEDs() {

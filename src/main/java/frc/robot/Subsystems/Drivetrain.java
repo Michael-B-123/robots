@@ -124,7 +124,7 @@ public class Drivetrain extends SubsystemBase {
             .publish();
 
     public Drivetrain(SwerveModule[] modules, CommandXboxController controller) {
-        IMU = new Pigeon2(Constants.PigeonID, Constants.RobotCANBus);
+        IMU = new Pigeon2(Constants.PigeonID, Constants.AnyCanivoreCANBus);
         pigeonYaw = IMU.getYaw(false);
         pigeonYawRate = IMU.getAngularVelocityZWorld(false);
         BaseStatusSignal.setUpdateFrequencyForAll(Constants.OdometrySignalFrequencyHz, pigeonYaw, pigeonYawRate);
@@ -132,7 +132,7 @@ public class Drivetrain extends SubsystemBase {
         ctreSignals.addSignals(pigeonYaw, pigeonYawRate);
 
         if (Constants.HAS_CANRANGE) {
-            CANrange cr = new CANrange(Constants.CANRangeID, Constants.RobotCANBus);
+            CANrange cr = new CANrange(Constants.CANRangeID, Constants.AnyCanivoreCANBus);
             CANrangeConfiguration crConfig = new CANrangeConfiguration();
             crConfig.ToFParams.UpdateMode = UpdateModeValue.LongRangeUserFreq;
             crConfig.ToFParams.UpdateFrequency = Constants.TelemetrySignalFrequencyHz;
@@ -152,7 +152,8 @@ public class Drivetrain extends SubsystemBase {
             ctreSignals.addSignals(distSig, detSig);
 
             SmartDashboard.putBoolean("Crash avoidance", false);
-        } else {
+        }
+        else {
             CANRange = Optional.empty();
             canRangeDistance = Optional.empty();
             canRangeDetected = Optional.empty();
@@ -392,7 +393,7 @@ public class Drivetrain extends SubsystemBase {
 
                     Matrix<N3, N1> stdDevs = getStdDevs(estimate, targets);
                     // Reject far single-tag estimates (> 4 m) before first-snap or fusion
-                    if (stdDevs.get(0, 0) >= 1e9) {
+                    if (stdDevs.get(0, 0) == Double.MAX_VALUE) {
                         return;
                     }
 
@@ -400,8 +401,8 @@ public class Drivetrain extends SubsystemBase {
                         if (tagCount > 1 || Constants.USE_TEST_FIELD) {
                             poseEstimator.resetPose(estPose);
                             headingInitialized = true;
-                        } else {
-                            // Single-tag solve on real field: trust translation, preserve gyro/alliance heading
+                        }
+                        else {
                             poseEstimator.resetTranslation(estPose.getTranslation());
                         }
                         hasReceivedVisionMeasurement = true;
@@ -412,7 +413,7 @@ public class Drivetrain extends SubsystemBase {
                     field.getObject("good vision pose").setPose(estPose);
 
                     double lag = Timer.getFPGATimestamp() - estimate.timestampSeconds;
-                    SmartDashboard.putNumber("Vision/MeasurementLag_s", lag);
+                    SmartDashboard.putNumber("Vision Lag", lag);
                 });
             }
         }
@@ -530,7 +531,7 @@ public class Drivetrain extends SubsystemBase {
             modules[1].calibrate(),
             modules[2].calibrate(),
             modules[3].calibrate()
-        ).ignoringDisable(true).withName("Calibrating");
+        ).ignoringDisable(true).withName("Calibrate");
     }
 
     public void drive(ChassisSpeeds chassisSpeeds) {
@@ -567,7 +568,6 @@ public class Drivetrain extends SubsystemBase {
         for (int i = 0; i < modules.length; ++i) {
             modules[i].setTargetState(targetStates[i]);
         }
-        // Publish after modules optimize and cosine-scale targetStates in place
         desiredSwerveStatesPublisher.set(targetStates);
     }
 
@@ -590,12 +590,7 @@ public class Drivetrain extends SubsystemBase {
     }
 
     public ChassisSpeeds getChassisSpeed() {
-        return kinematics.toChassisSpeeds(
-            modules[0].getModuleState(),
-            modules[1].getModuleState(),
-            modules[2].getModuleState(),
-            modules[3].getModuleState()
-        );
+        return kinematics.toChassisSpeeds(getModuleStates());
     }
 
     @Override

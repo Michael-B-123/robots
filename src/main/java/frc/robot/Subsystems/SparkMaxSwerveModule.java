@@ -21,6 +21,7 @@ import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.AngularVelocity;
+import edu.wpi.first.util.sendable.SendableBuilder;
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
@@ -50,7 +51,8 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
     private final Alert steerErrorAlert;
     private final Alert driveFaultAlert;
     private final Alert steerFaultAlert;
-    private final Alert encoderOfflineAlert;
+    private final Alert encoderAlert;
+    private final String swerveRotationName;
 
     public SparkMaxSwerveModule(int driveMotorID, int steerMotorID, int encoderID) {
         this.driveMotorID = driveMotorID;
@@ -60,10 +62,10 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
         steerErrorAlert = new Alert("Scrappy module " + encoderID + " steer SparkMax (" + steerMotorID + ") REVLib error", AlertType.kError);
         driveFaultAlert = new Alert("Scrappy module " + encoderID + " drive SparkMax (" + driveMotorID + ") active fault", AlertType.kWarning);
         steerFaultAlert = new Alert("Scrappy module " + encoderID + " steer SparkMax (" + steerMotorID + ") active fault", AlertType.kWarning);
-        encoderOfflineAlert = new Alert("Scrappy module " + encoderID + " CANcoder (" + encoderID + ") disconnected", AlertType.kError);
+        encoderAlert = new Alert("Scrappy module " + encoderID + " CANcoder (" + encoderID + ") disconnected", AlertType.kError);
+        swerveRotationName = "Swerve " + encoderID + " rotation";
 
-        // CTRE CANcoder on CANivore with high-refresh position, absolute position, and velocity
-        moduleEncoder = new CANcoder(encoderID, Constants.RobotCANBus);
+        moduleEncoder = new CANcoder(encoderID, Constants.RioCANBus);
         var steerEncoderConfig = new CANcoderConfiguration();
         moduleEncoder.getConfigurator().refresh(steerEncoderConfig);
         steerEncoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 0.5;
@@ -165,7 +167,6 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
             steerEncoderConfig.MagnetSensor.MagnetOffset = Utils.wrapHalfRotation(-rawEncoderValue);
             StatusCode applyStatus = moduleEncoder.getConfigurator().apply(steerEncoderConfig);
 
-            // Wait past any in-flight CAN frame so verification reads the post-config angle
             encoderAbsolutePosition.waitForUpdate(0.1);
             double newZero = Utils.wrapHalfRotation(encoderAbsolutePosition.waitForUpdate(0.1).getValueAsDouble());
             steerMotorEncoder.setPosition(newZero);
@@ -194,9 +195,7 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
         steerErrorAlert.set(steerMotor.getLastError() != REVLibError.kOk);
         driveFaultAlert.set(driveMotor.hasActiveFault());
         steerFaultAlert.set(steerMotor.hasActiveFault());
-        encoderOfflineAlert.set(!moduleEncoder.isConnected());
-
-        SmartDashboard.putNumber("S" + driveMotorID, getModuleAngRotations());
+        encoderAlert.set(!moduleEncoder.isConnected());
     }
 
     @Override
@@ -220,5 +219,10 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
             driveMotorEncoder.getVelocity(),
             Rotation2d.fromRotations(getModuleAngRotations())
         );
+    }
+
+    @Override
+    public void initSendable(SendableBuilder builder) {
+        builder.addDoubleProperty(swerveRotationName, this::getModuleAngRotations, null);
     }
 }

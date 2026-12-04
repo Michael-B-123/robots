@@ -60,14 +60,14 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
         swerveRotationName = "Swerve " + encoderID + " rotation";
 
         // Module CANcoder
-        moduleEncoder = new CANcoder(encoderID, Constants.RobotCANBus);
+        moduleEncoder = new CANcoder(encoderID, Constants.AnyCanivoreCANBus);
         var steerEncoderConfig = new CANcoderConfiguration();
         moduleEncoder.getConfigurator().refresh(steerEncoderConfig);
         steerEncoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 0.5;
         moduleEncoder.getConfigurator().apply(steerEncoderConfig);
 
         // Drive TalonFX
-        driveMotor = new TalonFX(driveMotorID, Constants.RobotCANBus);
+        driveMotor = new TalonFX(driveMotorID, Constants.AnyCanivoreCANBus);
         var driveMotorConfig = new TalonFXConfiguration();
         driveMotorConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
         driveMotorConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
@@ -80,17 +80,11 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
         driveMotor.setPosition(0);
 
         // Steer TalonFX: automatically select FusedCANcoder when Pro-licensed, RemoteCANcoder otherwise
-        steerMotor = new TalonFX(steerMotorID, Constants.RobotCANBus);
+        steerMotor = new TalonFX(steerMotorID, Constants.AnyCanivoreCANBus);
         boolean isProLicensed = steerMotor.getIsProLicensed().waitForUpdate(0.1).getValue();
         FeedbackSensorSourceValue steerFeedbackSource = isProLicensed
             ? FeedbackSensorSourceValue.FusedCANcoder
             : FeedbackSensorSourceValue.RemoteCANcoder;
-
-        Alert steerFeedbackModeAlert = new Alert(
-            "Module " + encoderID + " steer using " + steerFeedbackSource.name() + " (Pro licensed: " + isProLicensed + ")",
-            AlertType.kInfo
-        );
-        steerFeedbackModeAlert.set(true);
 
         var steerMotorConfig = new TalonFXConfiguration();
         steerMotorConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;

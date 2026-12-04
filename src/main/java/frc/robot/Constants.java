@@ -34,7 +34,8 @@ public final class Constants {
 
     // CTRE CAN Bus & Status Signal Update Frequencies (Hz)
     // CANcoders, Pigeon 2, Scrappy's CANrange, and Main's TalonFXs are all on the CANivore ("*")
-    public static final CANBus RobotCANBus = new CANBus("*");
+    public static final CANBus RioCANBus = CANBus.roboRIO();
+    public static final CANBus AnyCanivoreCANBus = new CANBus("*");
     public static final double OdometrySignalFrequencyHz = 250.0;
     public static final double TelemetrySignalFrequencyHz = 50.0;
 

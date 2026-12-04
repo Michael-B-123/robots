@@ -23,8 +23,6 @@ public class RobotContainer {
 
     public final Drivetrain drivetrain = new Drivetrain(Constants.Modules.createModuleArray(), driveController);
     public final Blinkin blinkin = new Blinkin(0, Constants.Blinkin.SolidColors.WHITE);
-    @SuppressWarnings("unused")
-    private final SubsystemToggle blinkinToggle = new SubsystemToggle("Blinkin", blinkin, true);
 
     private final SendableChooser<Command> autoChooser;
 
@@ -44,7 +42,6 @@ public class RobotContainer {
     }
 
     private void configureBindings() {
-        // Rising-edge gyro reset (fires once per press, works while disabled)
         driveController.start().onTrue(Commands.runOnce(drivetrain::resetGyro).ignoringDisable(true));
 
         coDriveController.povUp().whileTrue(drivetrain.sysIdQuasistaticForward());
