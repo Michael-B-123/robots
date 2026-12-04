@@ -119,6 +119,8 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
 
         double initialRotations = encoderAbsolutePosition.waitForUpdate(0.1).getValueAsDouble();
         steerMotorEncoder.setPosition(initialRotations);
+
+        SmartDashboard.putData(this);
     }
 
     @Override
