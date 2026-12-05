@@ -20,22 +20,17 @@ import com.pathplanner.lib.path.GoalEndState;
 import com.pathplanner.lib.path.PathConstraints;
 import com.pathplanner.lib.path.PathPlannerPath;
 import com.pathplanner.lib.util.PathPlannerLogging;
-import edu.wpi.first.math.Matrix;
 import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
 import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StructArrayPublisher;
@@ -49,7 +44,6 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj.sysid.SysIdRoutineLog;
@@ -61,15 +55,9 @@ import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.Commands.DriveFieldRelative;
 import frc.robot.Constants;
 import frc.robot.Utils;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import org.photonvision.EstimatedRobotPose;
-import org.photonvision.PhotonCamera;
-import org.photonvision.PhotonPoseEstimator;
-import org.photonvision.targeting.PhotonPipelineResult;
-import org.photonvision.targeting.PhotonTrackedTarget;
 
 public class Drivetrain extends SubsystemBase {
     private final Pigeon2 IMU;
@@ -94,13 +82,10 @@ public class Drivetrain extends SubsystemBase {
     private final PIDController visionRotationsController = new PIDController(Constants.Drivetrain.RotationKP, 0, 0);
 
     private final SwerveDrivePoseEstimator poseEstimator;
-    private boolean hasReceivedVisionMeasurement;
+    private final Vision vision = new Vision();
     private boolean headingInitialized;
     private boolean crashAvoidance;
     private final Field2d field = new Field2d();
-
-    private record CameraSetup(PhotonCamera camera, PhotonPoseEstimator estimator) {}
-    private final List<CameraSetup> cameras = new ArrayList<>();
 
     private final Alert pigeonNotConnectedAlert = new Alert("Pigeon disconnected!", AlertType.kError);
     private final Alert pathPlannerConfigAlert = new Alert("PathPlanner RobotConfig failed to load — autos disabled", AlertType.kError);
@@ -169,13 +154,6 @@ public class Drivetrain extends SubsystemBase {
         kinematics = new SwerveDriveKinematics(Constants.moduleLocations);
         visionRotationsController.enableContinuousInput(-Math.PI, Math.PI);
         setDefaultCommand(new DriveFieldRelative(this, controller));
-
-        for (Constants.Drivetrain.CameraConfig cameraConfig : Constants.Drivetrain.Cameras) {
-            cameras.add(new CameraSetup(
-                new PhotonCamera(cameraConfig.name()),
-                new PhotonPoseEstimator(Constants.Drivetrain.FieldLayout, cameraConfig.transform())
-            ));
-        }
 
         poseEstimator = new SwerveDrivePoseEstimator(
             kinematics,
@@ -282,10 +260,7 @@ public class Drivetrain extends SubsystemBase {
     }
 
     public Optional<Pose2d> getTargetPose(int tagId, Translation2d offset, Rotation2d theta) {
-        Optional<Pose3d> tag = Constants.Drivetrain.FieldLayout.getTagPose(tagId);
-        if (tag.isEmpty()) return Optional.empty();
-        Pose2d targetPose = tag.get().toPose2d().transformBy(new Transform2d(offset.unaryMinus(), theta));
-        return Optional.of(targetPose);
+        return Vision.getTargetPose(tagId, offset, theta);
     }
 
     public Command aimAtTag(int tagId, Translation2d offset, Rotation2d theta) {
@@ -355,67 +330,8 @@ public class Drivetrain extends SubsystemBase {
     public void periodic() {
         ctreSignals.refreshAll();
 
-        for (CameraSetup camSetup : cameras) {
-            PhotonCamera camera = camSetup.camera();
-            PhotonPoseEstimator photonEstimator = camSetup.estimator();
-
-            for (PhotonPipelineResult result : camera.getAllUnreadResults()) {
-                var visionEstimate = photonEstimator.estimateCoprocMultiTagPose(result);
-                if (visionEstimate.isEmpty()) {
-                    visionEstimate = photonEstimator.estimateLowestAmbiguityPose(result);
-                }
-
-                visionEstimate.ifPresent(estimate -> {
-                    var targets = estimate.targetsUsed;
-                    int tagCount = targets.size();
-                    double singleTagAmbiguity = tagCount > 0 ? Math.abs(targets.get(0).getPoseAmbiguity()) : 1.0;
-                    double cameraZHeight = Math.abs(estimate.estimatedPose.getZ());
-                    Pose2d estPose = estimate.estimatedPose.toPose2d();
-                    double xPose = estPose.getX();
-                    double yPose = estPose.getY();
-                    double distanceToCurrent = estPose.getTranslation().getDistance(poseEstimator.getEstimatedPosition().getTranslation());
-
-                    field.getObject("vision pose").setPose(estPose);
-
-                    boolean noTargets = tagCount == 0;
-                    boolean highAmbiguity = tagCount == 1 && singleTagAmbiguity > 0.2;
-                    boolean invalidHeight = cameraZHeight > 0.5;
-                    boolean teleported = distanceToCurrent > Constants.Drivetrain.TeleportationFilterMeters
-                        && hasReceivedVisionMeasurement
-                        && DriverStation.isEnabled();
-                    boolean outOfBounds =
-                        xPose < 0 || xPose > Constants.Drivetrain.FieldLayout.getFieldLength() ||
-                        yPose < 0 || yPose > Constants.Drivetrain.FieldLayout.getFieldWidth();
-
-                    if (noTargets || highAmbiguity || invalidHeight || teleported || outOfBounds) {
-                        return;
-                    }
-
-                    Matrix<N3, N1> stdDevs = getStdDevs(estimate, targets);
-                    // Reject far single-tag estimates (> 4 m) before first-snap or fusion
-                    if (stdDevs.get(0, 0) == Double.MAX_VALUE) {
-                        return;
-                    }
-
-                    if (!hasReceivedVisionMeasurement) {
-                        if (tagCount > 1 || Constants.USE_TEST_FIELD) {
-                            poseEstimator.resetPose(estPose);
-                            headingInitialized = true;
-                        }
-                        else {
-                            poseEstimator.resetTranslation(estPose.getTranslation());
-                        }
-                        hasReceivedVisionMeasurement = true;
-                        return;
-                    }
-
-                    poseEstimator.addVisionMeasurement(estPose, estimate.timestampSeconds, stdDevs);
-                    field.getObject("good vision pose").setPose(estPose);
-
-                    double lag = Timer.getFPGATimestamp() - estimate.timestampSeconds;
-                    SmartDashboard.putNumber("Vision Lag", lag);
-                });
-            }
+        if (vision.update(poseEstimator, field)) {
+            headingInitialized = true;
         }
 
         poseEstimator.update(getGyroscopeRotation(), getModulePositions());
@@ -442,7 +358,7 @@ public class Drivetrain extends SubsystemBase {
         if (!headingInitialized
             && DriverStation.isDisabled()
             && DriverStation.getAlliance().isPresent()
-            && !hasReceivedVisionMeasurement
+            && !vision.hasReceivedMeasurement()
         ) {
             poseEstimator.resetPosition(
                 getGyroscopeRotation(),
@@ -451,39 +367,6 @@ public class Drivetrain extends SubsystemBase {
             );
             headingInitialized = true;
         }
-    }
-
-    private Matrix<N3, N1> getStdDevs(EstimatedRobotPose estimatedPose, List<PhotonTrackedTarget> targets) {
-        var estStdDevs = Constants.Drivetrain.SingleTagStdDevs;
-        int numTags = 0;
-        double avgDist = 0;
-
-        for (var target : targets) {
-            var tagPose = Constants.Drivetrain.FieldLayout.getTagPose(target.getFiducialId());
-            if (tagPose.isEmpty()) {
-                continue;
-            }
-            numTags++;
-            avgDist += tagPose
-                .get()
-                .toPose2d()
-                .getTranslation()
-                .getDistance(estimatedPose.estimatedPose.toPose2d().getTranslation());
-        }
-
-        if (numTags > 0) {
-            avgDist /= numTags;
-            if (numTags > 1) {
-                estStdDevs = Constants.Drivetrain.MultiTagStdDevs;
-            }
-            if (numTags == 1 && avgDist > 4) {
-                estStdDevs = VecBuilder.fill(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE);
-            } else {
-                estStdDevs = estStdDevs.times(1 + (avgDist * avgDist / 30));
-            }
-        }
-
-        return estStdDevs;
     }
 
     public boolean getIsDetected() {
@@ -512,14 +395,14 @@ public class Drivetrain extends SubsystemBase {
     }
 
     private void resetPose(Pose2d pose) {
-        if (!hasReceivedVisionMeasurement) {
+        if (!vision.hasReceivedMeasurement()) {
             poseEstimator.resetPose(pose);
             headingInitialized = true;
         }
     }
 
     public Command resetVisionFilter() {
-        return runOnce(() -> hasReceivedVisionMeasurement = false)
+        return runOnce(vision::resetFilter)
             .ignoringDisable(true)
             .withName("Reset Vision Filter");
     }
