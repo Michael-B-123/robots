@@ -417,6 +417,20 @@ public class Drivetrain extends SubsystemBase {
         ).ignoringDisable(true).withName("Calibrate");
     }
 
+    public Command lockWheels() {
+        SwerveModuleState[] xStates = {
+            new SwerveModuleState(0, Rotation2d.fromDegrees(45)),
+            new SwerveModuleState(0, Rotation2d.fromDegrees(-45)),
+            new SwerveModuleState(0, Rotation2d.fromDegrees(-45)),
+            new SwerveModuleState(0, Rotation2d.fromDegrees(45))
+        };
+        return run(() -> {
+            for (int i = 0; i < modules.length; ++i) {
+                modules[i].setTargetState(xStates[i]);
+            }
+        }).withName("Lock Wheels");
+    }
+
     public void drive(ChassisSpeeds chassisSpeeds) {
         setModuleTargetStates(chassisSpeeds);
     }
