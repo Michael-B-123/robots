@@ -7,7 +7,8 @@ import edu.wpi.first.wpilibj.RobotController;
 
 public enum RobotIdentity {
     SCRAPPY("03282B91"),
-    MAIN_2026("MAIN_SERIAL_HERE");
+    MAIN_2026("MAIN_SERIAL_HERE"),
+    TESTBED("TESTBED_SERIAL_HERE");
 
     public final String serialNumber;
 
@@ -62,5 +63,9 @@ public enum RobotIdentity {
 
     public static boolean isMain() {
         return getRobot() == MAIN_2026;
+    }
+
+    public static boolean isTestbed() {
+        return getRobot() == TESTBED;
     }
 }

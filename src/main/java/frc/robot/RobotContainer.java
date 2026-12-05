@@ -21,15 +21,19 @@ public class RobotContainer {
     private final Trigger xButton = driveController.x();
     private final Trigger bButton = driveController.b();
 
-    public final Drivetrain drivetrain = new Drivetrain(Constants.Modules.createModuleArray(), driveController);
-    public final Blinkin blinkin = new Blinkin(0, Constants.Blinkin.SolidColors.WHITE);
+    public final Drivetrain drivetrain = RobotIdentity.isTestbed()
+        ? null
+        : new Drivetrain(Constants.Modules.createModuleArray(), driveController);
+    public final Blinkin blinkin = RobotIdentity.isTestbed()
+        ? null
+        : new Blinkin(0, Constants.Blinkin.SolidColors.WHITE);
 
     private final SendableChooser<Command> autoChooser;
 
     public RobotContainer() {
         configureBindings();
 
-        if (AutoBuilder.isConfigured()) {
+        if (drivetrain != null && AutoBuilder.isConfigured()) {
             autoChooser = AutoBuilder.buildAutoChooser();
         } else {
             autoChooser = new SendableChooser<>();
@@ -42,6 +46,10 @@ public class RobotContainer {
     }
 
     private void configureBindings() {
+        if (drivetrain == null) {
+            return;
+        }
+
         driveController.start().onTrue(Commands.runOnce(drivetrain::resetGyro).ignoringDisable(true));
 
         coDriveController.povUp().whileTrue(drivetrain.sysIdQuasistaticForward());

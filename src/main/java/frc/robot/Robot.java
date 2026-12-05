@@ -46,7 +46,9 @@ public class Robot extends TimedRobot {
             m_autonomousCommand.cancel();
             m_autonomousCommand = null;
         }
-        m_robotContainer.drivetrain.resetSlewRateLimiters();
+        if (m_robotContainer.drivetrain != null) {
+            m_robotContainer.drivetrain.resetSlewRateLimiters();
+        }
     }
 
     @Override
