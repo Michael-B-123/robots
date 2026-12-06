@@ -124,12 +124,8 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
         driveVoltage.setUpdateFrequency(Constants.TelemetrySignalFrequencyHz);
         ParentDevice.optimizeBusUtilizationForAll(driveMotor, steerMotor, moduleEncoder);
 
+        setName(getModuleName());
         SmartDashboard.putData(this);
-    }
-
-    @Override
-    public List<BaseStatusSignal> getCtreSignals() {
-        return List.of(drivePosition, driveVelocity, driveVoltage, encoderPosition, encoderAbsolutePosition, encoderVelocity);
     }
 
     @Override
@@ -202,6 +198,14 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
 
     @Override
     public void periodic() {
+        BaseStatusSignal.refreshAll(
+            drivePosition,
+            driveVelocity,
+            driveVoltage,
+            encoderPosition,
+            encoderAbsolutePosition,
+            encoderVelocity
+        );
         driveMotorAlert.set(!driveMotor.isConnected());
         steerMotorAlert.set(!steerMotor.isConnected());
         encoderAlert.set(!moduleEncoder.isConnected());

@@ -7,7 +7,6 @@ import static edu.wpi.first.wpilibj2.command.Commands.parallel;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
-import com.ctre.phoenix6.StatusSignalCollection;
 import com.ctre.phoenix6.configs.CANrangeConfiguration;
 import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.Pigeon2;
@@ -24,12 +23,12 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
-import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
+import edu.wpi.first.math.kinematics.SwerveDriveOdometry;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.math.util.Units;
@@ -45,6 +44,8 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj.sysid.SysIdRoutineLog;
@@ -70,20 +71,18 @@ public class Drivetrain extends SubsystemBase {
     private final Optional<StatusSignal<Distance>> canRangeDistance;
     private final Optional<StatusSignal<Boolean>> canRangeDetected;
 
-    private final StatusSignalCollection ctreSignals = new StatusSignalCollection();
-
     public final SwerveModule[] modules;
     private final SwerveDriveKinematics kinematics;
 
-    private final SlewRateLimiter translationXLimiter = new SlewRateLimiter(Constants.Drivetrain.TranslationMaxAccelMPS2);
-    private final SlewRateLimiter translationYLimiter = new SlewRateLimiter(Constants.Drivetrain.TranslationMaxAccelMPS2);
-    private final SlewRateLimiter rotationLimiter = new SlewRateLimiter(Constants.Drivetrain.RotationMaxAccelRadPS2);
+    private ChassisSpeeds limitedRobotSpeeds = new ChassisSpeeds();
+    private double lastSlewTimestamp = Timer.getFPGATimestamp();
 
     private final PIDController visionForwardBackController = new PIDController(Constants.Drivetrain.TranslationKP, 0, 0);
     private final PIDController visionSidewaysController = new PIDController(Constants.Drivetrain.TranslationKP, 0, 0);
     private final PIDController visionRotationsController = new PIDController(Constants.Drivetrain.RotationKP, 0, 0);
 
     private final SwerveDrivePoseEstimator poseEstimator;
+    private final SwerveDriveOdometry simOdometry;
     private final Vision vision = new Vision();
     private boolean headingInitialized;
     private boolean crashAvoidance;
@@ -116,7 +115,6 @@ public class Drivetrain extends SubsystemBase {
         pigeonYawRate = IMU.getAngularVelocityZWorld(false);
         BaseStatusSignal.setUpdateFrequencyForAll(Constants.OdometrySignalFrequencyHz, pigeonYaw, pigeonYawRate);
         IMU.optimizeBusUtilization();
-        ctreSignals.addSignals(pigeonYaw, pigeonYawRate);
 
         if (Constants.HAS_CANRANGE) {
             CANrange cr = new CANrange(Constants.CANRangeID, Constants.AnyCanivoreCANBus);
@@ -127,6 +125,9 @@ public class Drivetrain extends SubsystemBase {
             crConfig.ProximityParams.ProximityThreshold = Constants.ProximityThreshold;
             crConfig.ProximityParams.ProximityHysteresis = Constants.ProximityHysteresis;
             cr.getConfigurator().apply(crConfig);
+            if (RobotBase.isSimulation()) {
+                cr.getSimState().setDistance(10.0);
+            }
 
             StatusSignal<Distance> distSig = cr.getDistance(false);
             StatusSignal<Boolean> detSig = cr.getIsDetected(false);
@@ -136,7 +137,6 @@ public class Drivetrain extends SubsystemBase {
             CANRange = Optional.of(cr);
             canRangeDistance = Optional.of(distSig);
             canRangeDetected = Optional.of(detSig);
-            ctreSignals.addSignals(distSig, detSig);
 
             SmartDashboard.putBoolean("Crash avoidance", false);
         }
@@ -147,20 +147,18 @@ public class Drivetrain extends SubsystemBase {
         }
 
         this.modules = modules;
-        for (SwerveModule module : modules) {
-            ctreSignals.addSignals(module.getCtreSignals());
-        }
-
-        ctreSignals.refreshAll();
+        refreshCtreSignals();
 
         kinematics = new SwerveDriveKinematics(Constants.moduleLocations);
         visionRotationsController.enableContinuousInput(-Math.PI, Math.PI);
         setDefaultCommand(new DriveFieldRelative(this, controller));
 
+        Rotation2d initialGyro = getGyroscopeRotation();
+        SwerveModulePosition[] initialPositions = getModulePositions();
         poseEstimator = new SwerveDrivePoseEstimator(
             kinematics,
-            getGyroscopeRotation(),
-            getModulePositions(),
+            initialGyro,
+            initialPositions,
             new Pose2d(),
             VecBuilder.fill(
                 Constants.Drivetrain.Odometry.PositionStdDev,
@@ -169,6 +167,9 @@ public class Drivetrain extends SubsystemBase {
             ),
             VecBuilder.fill(999999, 999999, 999999)
         );
+        simOdometry = RobotBase.isSimulation()
+            ? new SwerveDriveOdometry(kinematics, initialGyro, initialPositions, new Pose2d())
+            : null;
 
         driveSysIdRoutine = new SysIdRoutine(
             new SysIdRoutine.Config(
@@ -226,10 +227,17 @@ public class Drivetrain extends SubsystemBase {
         }
     }
 
+    private void refreshCtreSignals() {
+        if (CANRange.isPresent()) {
+            BaseStatusSignal.refreshAll(pigeonYaw, pigeonYawRate, canRangeDistance.get(), canRangeDetected.get());
+        } else {
+            BaseStatusSignal.refreshAll(pigeonYaw, pigeonYawRate);
+        }
+    }
+
     public void resetSlewRateLimiters() {
-        translationXLimiter.reset(0.0);
-        translationYLimiter.reset(0.0);
-        rotationLimiter.reset(0.0);
+        limitedRobotSpeeds = DriverStation.isDisabled() ? new ChassisSpeeds() : getChassisSpeed();
+        lastSlewTimestamp = Timer.getFPGATimestamp();
     }
 
     private void runDriveCharacterizationVolts(Voltage volts) {
@@ -237,6 +245,7 @@ public class Drivetrain extends SubsystemBase {
         for (SwerveModule module : modules) {
             module.setDriveVoltage(outputVolts);
         }
+        resetSlewRateLimiters();
     }
 
     private void logDriveMotors(SysIdRoutineLog log) {
@@ -314,6 +323,13 @@ public class Drivetrain extends SubsystemBase {
             .orElse(Commands.none());
     }
 
+    private boolean isAtPose(Pose2d targetPose) {
+        Pose2d robotPose = getPose();
+        double posError = targetPose.getTranslation().getDistance(robotPose.getTranslation());
+        double rotErrorDeg = Math.abs(targetPose.getRotation().minus(robotPose.getRotation()).getDegrees());
+        return posError < 0.02 && rotErrorDeg < 2.0;
+    }
+
     public Command driveToPosePP(Pose2d targetPose) {
         return Commands.defer(() -> {
             if (!AutoBuilder.isConfigured()) {
@@ -325,7 +341,9 @@ public class Drivetrain extends SubsystemBase {
             double rotErrorDeg = Math.abs(targetPose.getRotation().minus(robotPose.getRotation()).getDegrees());
 
             if (delta.getNorm() < 0.05) {
-                return rotErrorDeg >= 2.0 ? driveToPose(targetPose) : Commands.none();
+                return rotErrorDeg >= 2.0
+                    ? driveToPose(targetPose).until(() -> isAtPose(targetPose)).finallyDo(() -> drive(new ChassisSpeeds()))
+                    : Commands.none();
             }
 
             Rotation2d travelDirection = delta.getAngle();
@@ -347,13 +365,23 @@ public class Drivetrain extends SubsystemBase {
 
     @Override
     public void periodic() {
-        ctreSignals.refreshAll();
+        refreshCtreSignals();
 
-        if (vision.update(poseEstimator, field)) {
+        if (DriverStation.isDisabled()) {
+            resetSlewRateLimiters();
+        }
+
+        Rotation2d gyroRotation = getGyroscopeRotation();
+        SwerveModulePosition[] modulePositions = getModulePositions();
+        poseEstimator.update(gyroRotation, modulePositions);
+        if (simOdometry != null) {
+            simOdometry.update(gyroRotation, modulePositions);
+        }
+
+        if (vision.update(poseEstimator, field, headingInitialized)) {
             headingInitialized = true;
         }
 
-        poseEstimator.update(getGyroscopeRotation(), getModulePositions());
         setHeadingOffset();
 
         field.setRobotPose(poseEstimator.getEstimatedPosition());
@@ -376,7 +404,9 @@ public class Drivetrain extends SubsystemBase {
     @Override
     public void simulationPeriodic() {
         IMU.getSimState().addYaw(Math.toDegrees(getChassisSpeed().omegaRadiansPerSecond * 0.02));
-        vision.updateSim(getPose());
+        if (simOdometry != null) {
+            vision.updateSim(simOdometry.getPoseMeters());
+        }
     }
 
     private void setHeadingOffset() {
@@ -384,12 +414,13 @@ public class Drivetrain extends SubsystemBase {
             && DriverStation.isDisabled()
             && DriverStation.getAlliance().isPresent()
         ) {
-            poseEstimator.resetPosition(
-                getGyroscopeRotation(),
-                getModulePositions(),
-                new Pose2d(getPose().getTranslation(), getFieldRotationTransform())
-            );
-            headingInitialized = true;
+            Rotation2d targetRotation = getFieldRotationTransform();
+            if (Math.abs(getPose().getRotation().minus(targetRotation).getRadians()) > 1e-3) {
+                poseEstimator.resetRotation(targetRotation);
+                if (simOdometry != null) {
+                    simOdometry.resetRotation(targetRotation);
+                }
+            }
         }
     }
 
@@ -410,8 +441,15 @@ public class Drivetrain extends SubsystemBase {
 
     public void resetGyro() {
         Pose2d pose = getPose();
-        IMU.reset();
-        poseEstimator.resetPosition(new Rotation2d(), getModulePositions(), pose);
+        if (IMU.setYaw(0.0, 0.05).isOK()) {
+            pigeonYaw.waitForUpdate(0.05);
+            pigeonYawRate.refresh();
+        }
+        Rotation2d currentGyro = getGyroscopeRotation();
+        poseEstimator.resetPosition(currentGyro, getModulePositions(), pose);
+        if (simOdometry != null) {
+            simOdometry.resetPosition(currentGyro, getModulePositions(), pose);
+        }
     }
 
     public Pose2d getPose() {
@@ -419,14 +457,28 @@ public class Drivetrain extends SubsystemBase {
     }
 
     private void resetPose(Pose2d pose) {
+        if (simOdometry != null) {
+            simOdometry.resetPose(pose);
+            vision.resetSimPose(pose);
+            poseEstimator.resetPose(pose);
+            headingInitialized = true;
+            return;
+        }
+
         if (!vision.hasReceivedMeasurement()) {
             poseEstimator.resetPose(pose);
+            headingInitialized = true;
+        } else if (!headingInitialized) {
+            poseEstimator.resetRotation(pose.getRotation());
             headingInitialized = true;
         }
     }
 
     public Command resetVisionFilter() {
-        return runOnce(vision::resetFilter)
+        return runOnce(() -> {
+            vision.resetFilter();
+            headingInitialized = false;
+        })
             .ignoringDisable(true)
             .withName("Reset Vision Filter");
     }
@@ -441,15 +493,16 @@ public class Drivetrain extends SubsystemBase {
     }
 
     public Command lockWheels() {
-        SwerveModuleState[] xStates = {
-            new SwerveModuleState(0, Rotation2d.fromDegrees(45)),
-            new SwerveModuleState(0, Rotation2d.fromDegrees(-45)),
-            new SwerveModuleState(0, Rotation2d.fromDegrees(-45)),
-            new SwerveModuleState(0, Rotation2d.fromDegrees(45))
+        Rotation2d[] xAngles = {
+            Rotation2d.fromDegrees(45),
+            Rotation2d.fromDegrees(-45),
+            Rotation2d.fromDegrees(-45),
+            Rotation2d.fromDegrees(45)
         };
         return run(() -> {
+            resetSlewRateLimiters();
             for (int i = 0; i < modules.length; ++i) {
-                modules[i].setTargetState(xStates[i]);
+                modules[i].setTargetState(new SwerveModuleState(0, xAngles[i]));
             }
         }).withName("Lock Wheels");
     }
@@ -463,24 +516,63 @@ public class Drivetrain extends SubsystemBase {
     }
 
     public void driveFieldRelative(ChassisSpeeds fieldSpeeds, Rotation2d heading) {
-        double vx = translationXLimiter.calculate(fieldSpeeds.vxMetersPerSecond);
-        double vy = translationYLimiter.calculate(fieldSpeeds.vyMetersPerSecond);
-        double omega = rotationLimiter.calculate(fieldSpeeds.omegaRadiansPerSecond);
+        ChassisSpeeds robotRelative = ChassisSpeeds.fromFieldRelativeSpeeds(fieldSpeeds, heading);
 
-        ChassisSpeeds robotRelative = ChassisSpeeds.fromFieldRelativeSpeeds(vx, vy, omega, heading);
-
-        if (Constants.HAS_CANRANGE && crashAvoidance && getIsDetected() && robotRelative.vxMetersPerSecond > 0) {
-            robotRelative.vxMetersPerSecond = 0;
-
-            ChassisSpeeds fieldAfter = ChassisSpeeds.fromRobotRelativeSpeeds(robotRelative, heading);
-            translationXLimiter.reset(fieldAfter.vxMetersPerSecond);
-            translationYLimiter.reset(fieldAfter.vyMetersPerSecond);
+        if (Constants.HAS_CANRANGE && crashAvoidance && getIsDetected()) {
+            if (robotRelative.vxMetersPerSecond > 0) {
+                robotRelative.vxMetersPerSecond = 0;
+            }
+            if (limitedRobotSpeeds.vxMetersPerSecond > 0) {
+                limitedRobotSpeeds = new ChassisSpeeds(
+                    0.0,
+                    limitedRobotSpeeds.vyMetersPerSecond,
+                    limitedRobotSpeeds.omegaRadiansPerSecond
+                );
+            }
         }
 
         setModuleTargetStates(robotRelative);
     }
 
+    private ChassisSpeeds limitChassisAcceleration(ChassisSpeeds targetRobotSpeeds) {
+        double now = Timer.getFPGATimestamp();
+        double dt = now - lastSlewTimestamp;
+        lastSlewTimestamp = now;
+        if (dt <= 0.0 || dt > 0.1) {
+            dt = 0.02;
+        }
+
+        Translation2d prevLinear = new Translation2d(
+            limitedRobotSpeeds.vxMetersPerSecond,
+            limitedRobotSpeeds.vyMetersPerSecond
+        ).rotateBy(Rotation2d.fromRadians(-limitedRobotSpeeds.omegaRadiansPerSecond * dt));
+
+        Translation2d targetLinear = new Translation2d(
+            targetRobotSpeeds.vxMetersPerSecond,
+            targetRobotSpeeds.vyMetersPerSecond
+        );
+
+        Translation2d deltaLinear = targetLinear.minus(prevLinear);
+        double maxLinearStep = Constants.Drivetrain.TranslationMaxAccelMPS2 * dt;
+        double deltaLinearNorm = deltaLinear.getNorm();
+        Translation2d nextLinear = deltaLinearNorm > maxLinearStep
+            ? prevLinear.plus(deltaLinear.times(maxLinearStep / deltaLinearNorm))
+            : targetLinear;
+
+        double maxAngularStep = Constants.Drivetrain.RotationMaxAccelRadPS2 * dt;
+        double deltaOmega = MathUtil.clamp(
+            targetRobotSpeeds.omegaRadiansPerSecond - limitedRobotSpeeds.omegaRadiansPerSecond,
+            -maxAngularStep,
+            maxAngularStep
+        );
+        double nextOmega = limitedRobotSpeeds.omegaRadiansPerSecond + deltaOmega;
+
+        limitedRobotSpeeds = new ChassisSpeeds(nextLinear.getX(), nextLinear.getY(), nextOmega);
+        return limitedRobotSpeeds;
+    }
+
     public void setModuleTargetStates(ChassisSpeeds chassisSpeeds) {
+        chassisSpeeds = limitChassisAcceleration(chassisSpeeds);
         chassisSpeeds = ChassisSpeeds.discretize(chassisSpeeds, 0.02);
         desiredSpeedsPublisher.set(chassisSpeeds);
         SwerveModuleState[] targetStates = kinematics.toSwerveModuleStates(chassisSpeeds);

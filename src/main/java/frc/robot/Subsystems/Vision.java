@@ -59,6 +59,15 @@ public class Vision {
         }
     }
 
+    public void resetSimPose(Pose2d simPose) {
+        if (visionSim != null) {
+            visionSim.resetRobotPose(simPose);
+            for (CameraSetup camSetup : cameras) {
+                camSetup.camera().getAllUnreadResults();
+            }
+        }
+    }
+
     public boolean hasReceivedMeasurement() {
         return hasReceivedVisionMeasurement;
     }
@@ -74,7 +83,7 @@ public class Vision {
         return Optional.of(targetPose);
     }
 
-    public boolean update(SwerveDrivePoseEstimator poseEstimator, Field2d field) {
+    public boolean update(SwerveDrivePoseEstimator poseEstimator, Field2d field, boolean headingInitialized) {
         boolean snappedHeading = false;
 
         for (CameraSetup camSetup : cameras) {
@@ -95,7 +104,7 @@ public class Vision {
                 var targets = estimate.targetsUsed;
                 int tagCount = targets.size();
                 double singleTagAmbiguity = tagCount > 0 ? Math.abs(targets.get(0).getPoseAmbiguity()) : 1.0;
-                double cameraZHeight = Math.abs(estimate.estimatedPose.getZ());
+                double robotZHeight = Math.abs(estimate.estimatedPose.getZ());
                 Pose2d estPose = estimate.estimatedPose.toPose2d();
                 double xPose = estPose.getX();
                 double yPose = estPose.getY();
@@ -105,7 +114,7 @@ public class Vision {
 
                 boolean noTargets = tagCount == 0;
                 boolean highAmbiguity = tagCount == 1 && singleTagAmbiguity > 0.2;
-                boolean invalidHeight = cameraZHeight > 0.5;
+                boolean invalidHeight = robotZHeight > 0.5;
                 boolean teleported = distanceToCurrent > Constants.Drivetrain.TeleportationFilterMeters
                     && hasReceivedVisionMeasurement
                     && DriverStation.isEnabled();
@@ -131,6 +140,18 @@ public class Vision {
                         poseEstimator.resetTranslation(estPose.getTranslation());
                     }
                     hasReceivedVisionMeasurement = true;
+                    field.getObject("good vision pose").setPose(estPose);
+                    continue;
+                }
+
+                if (!headingInitialized && !snappedHeading && (tagCount > 1 || Constants.USE_TEST_FIELD)) {
+                    if (DriverStation.isDisabled()) {
+                        poseEstimator.resetPose(estPose);
+                    } else {
+                        poseEstimator.resetRotation(estPose.getRotation());
+                    }
+                    snappedHeading = true;
+                    field.getObject("good vision pose").setPose(estPose);
                     continue;
                 }
 

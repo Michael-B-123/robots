@@ -1,6 +1,5 @@
 package frc.robot.Subsystems;
 
-import com.ctre.phoenix6.BaseStatusSignal;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
@@ -10,7 +9,6 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
-import java.util.List;
 
 public class SimSwerveModule extends SubsystemBase implements SwerveModule {
     private final int moduleIndex;
@@ -20,6 +18,7 @@ public class SimSwerveModule extends SubsystemBase implements SwerveModule {
 
     public SimSwerveModule(int moduleIndex) {
         this.moduleIndex = moduleIndex;
+        setName(getModuleName());
     }
 
     @Override
@@ -79,10 +78,5 @@ public class SimSwerveModule extends SubsystemBase implements SwerveModule {
     @Override
     public SwerveModuleState getModuleState() {
         return currentState;
-    }
-
-    @Override
-    public List<BaseStatusSignal> getCtreSignals() {
-        return List.of();
     }
 }

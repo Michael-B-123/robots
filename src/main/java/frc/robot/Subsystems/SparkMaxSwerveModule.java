@@ -44,7 +44,6 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
 
     private final int encoderID;
     private final CANcoder moduleEncoder;
-    private final StatusSignal<Angle> encoderPosition;
     private final StatusSignal<Angle> encoderAbsolutePosition;
     private final StatusSignal<AngularVelocity> encoderVelocity;
 
@@ -73,12 +72,10 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
             moduleEncoder.getConfigurator().apply(steerEncoderConfig);
         }
 
-        encoderPosition = moduleEncoder.getPosition(false);
         encoderAbsolutePosition = moduleEncoder.getAbsolutePosition(false);
         encoderVelocity = moduleEncoder.getVelocity(false);
         BaseStatusSignal.setUpdateFrequencyForAll(
-            Constants.OdometrySignalFrequencyHz,
-            encoderPosition,
+            Constants.RioOdometrySignalFrequencyHz,
             encoderAbsolutePosition,
             encoderVelocity
         );
@@ -96,7 +93,7 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
         driveMotor.configure(driveConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
         driveMotorEncoder = driveMotor.getEncoder();
 
-        // Steer SparkMax with onboard MAXMotion position profile + continuous wrapping [-0.5, 0.5]
+        // Steer SparkMax with onboard MAXMotion position profile (continuous targets relative to encoder position)
         steerMotor = new SparkMax(steerMotorID, MotorType.kBrushless);
         SparkMaxConfig steerConfig = new SparkMaxConfig();
         steerConfig.inverted(true);
@@ -106,9 +103,7 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
             .positionConversionFactor(Constants.Modules.ScrappySteerPositionConversionFactor)
             .velocityConversionFactor(Constants.Modules.ScrappySteerVelocityConversionFactor);
         steerConfig.closedLoop
-            .pid(Constants.Modules.ScrappySteerKP, Constants.Modules.ScrappySteerKI, Constants.Modules.ScrappySteerKD)
-            .positionWrappingEnabled(true)
-            .positionWrappingInputRange(-0.5, 0.5);
+            .pid(Constants.Modules.ScrappySteerKP, Constants.Modules.ScrappySteerKI, Constants.Modules.ScrappySteerKD);
         steerConfig.closedLoop.feedForward.kV(Constants.Modules.ScrappySteerKV);
         steerConfig.closedLoop.maxMotion
             .cruiseVelocity(Constants.Modules.ScrappyMaxMotionCruiseVelocityRPM)
@@ -121,18 +116,20 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
 
         double initialRotations = encoderAbsolutePosition.waitForUpdate(0.1).getValueAsDouble();
         steerMotorEncoder.setPosition(initialRotations);
+        steerController.setSetpoint(initialRotations, ControlType.kMAXMotionPositionControl);
 
+        setName(getModuleName());
         SmartDashboard.putData(this);
-    }
-
-    @Override
-    public List<BaseStatusSignal> getCtreSignals() {
-        return List.of(encoderPosition, encoderAbsolutePosition, encoderVelocity);
     }
 
     @Override
     public String getModuleName() {
         return "Module" + encoderID;
+    }
+
+    private double getContinuousSteerSetpoint(double targetRotations) {
+        double currentRelRotations = steerMotorEncoder.getPosition();
+        return currentRelRotations + Utils.wrapHalfRotation(targetRotations - currentRelRotations);
     }
 
     @Override
@@ -141,7 +138,10 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
         targetState.optimize(currentAngle);
         targetState.cosineScale(currentAngle);
 
-        steerController.setSetpoint(targetState.angle.getRotations(), ControlType.kMAXMotionPositionControl);
+        steerController.setSetpoint(
+            getContinuousSteerSetpoint(targetState.angle.getRotations()),
+            ControlType.kMAXMotionPositionControl
+        );
 
         double clampedSpeed = MathUtil.clamp(targetState.speedMetersPerSecond / Constants.attainableMaxModuleSpeedMPS, -1.0, 1.0);
         driveMotor.setVoltage(clampedSpeed * Constants.DutyCycleToVoltage);
@@ -149,7 +149,7 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
 
     @Override
     public void setDriveVoltage(double volts) {
-        steerController.setSetpoint(0.0, ControlType.kMAXMotionPositionControl);
+        steerController.setSetpoint(getContinuousSteerSetpoint(0.0), ControlType.kMAXMotionPositionControl);
         driveMotor.setVoltage(volts);
     }
 
@@ -182,6 +182,7 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
             encoderAbsolutePosition.waitForUpdate(0.1);
             double newZero = Utils.wrapHalfRotation(encoderAbsolutePosition.waitForUpdate(0.1).getValueAsDouble());
             steerMotorEncoder.setPosition(newZero);
+            steerController.setSetpoint(newZero, ControlType.kMAXMotionPositionControl);
 
             if (applyStatus.isOK() && Math.abs(newZero) < 0.01) {
                 Elastic.sendNotification(new Elastic.Notification(
@@ -201,12 +202,15 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
 
     @Override
     public void periodic() {
+        BaseStatusSignal.refreshAll(encoderAbsolutePosition, encoderVelocity);
+
         // Re-sync NEO steer encoder to CANcoder while disabled to heal boot-order races or backlash drift
         if (DriverStation.isDisabled() && moduleEncoder.isConnected()) {
             double absRot = getModuleAngRotations();
             double relRot = Utils.wrapHalfRotation(steerMotorEncoder.getPosition());
             if (Math.abs(Utils.wrapHalfRotation(absRot - relRot)) > 0.01) {
                 steerMotorEncoder.setPosition(absRot);
+                steerController.setSetpoint(absRot, ControlType.kMAXMotionPositionControl);
             }
         }
 

@@ -35,10 +35,11 @@ public final class Constants {
     public static final double controllerDeadband = 0.15;
 
     // CTRE CAN Bus & Status Signal Update Frequencies (Hz)
-    // CANcoders, Pigeon 2, Scrappy's CANrange, and Main's TalonFXs are all on the CANivore ("*")
+    // Pigeon 2, Scrappy's CANrange, and Main's TalonFXs/CANcoders are on the CANivore ("*"); Scrappy's CANcoders are on the roboRIO CAN bus
     public static final CANBus RioCANBus = CANBus.roboRIO();
     public static final CANBus AnyCanivoreCANBus = new CANBus("*");
     public static final double OdometrySignalFrequencyHz = 250.0;
+    public static final double RioOdometrySignalFrequencyHz = 100.0;
     public static final double TelemetrySignalFrequencyHz = 50.0;
 
     // Feature flags resolved by roboRIO serial number
@@ -61,9 +62,13 @@ public final class Constants {
         new Translation2d(-wheelBase / 2.0, -trackWidth / 2.0)  // Rear Right  --
     };
 
-    // Velocity constraints for swerve desaturation (4.572 m/s verified empirically on Scrappy)
+    // Velocity constraints for swerve desaturation & open-loop scaling
+    public static final double ScrappyMaxModuleSpeedMPS = 4.572; // 15 ft/s (verified empirically on Scrappy)
+    public static final double MainMaxModuleSpeedMPS = 5.45;     // ~90% of MK5n R3 Kraken X60 free speed
     public static final double DriveBaseRadius = moduleLocations[0].getNorm();
-    public static final double attainableMaxModuleSpeedMPS = 4.572; // 15 ft/s
+    public static final double attainableMaxModuleSpeedMPS = RobotIdentity.isScrappy()
+        ? ScrappyMaxModuleSpeedMPS
+        : MainMaxModuleSpeedMPS;
     public static final double attainableMaxRotationalVelocityRPS = attainableMaxModuleSpeedMPS / DriveBaseRadius;
 
     // Shared CAN IDs

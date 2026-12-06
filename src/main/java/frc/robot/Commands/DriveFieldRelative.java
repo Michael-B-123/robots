@@ -1,6 +1,7 @@
 package frc.robot.Commands;
 
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
@@ -29,6 +30,11 @@ public class DriveFieldRelative extends Command {
 
     @Override
     public void execute() {
+        if (DriverStation.isAutonomous()) {
+            swerve.drive(new ChassisSpeeds());
+            return;
+        }
+
         double x = controller.getLeftX();
         double y = controller.getLeftY();
         double theta = controller.getRightX();
@@ -37,15 +43,17 @@ public class DriveFieldRelative extends Command {
         SmartDashboard.putNumber("Raw Left Y", y);
         SmartDashboard.putNumber("Raw Right X(Theta)", theta);
 
-        if (Math.hypot(x, y) < Constants.controllerDeadband) {
+        double linearMag = Math.hypot(x, y);
+        if (linearMag < Constants.controllerDeadband) {
             x = 0.0;
             y = 0.0;
+        } else {
+            double clampedMag = Math.min(1.0, linearMag);
+            double shapedMag = Math.pow(clampedMag, Constants.Drivetrain.TranslationPow);
+            x = (x / linearMag) * shapedMag;
+            y = (y / linearMag) * shapedMag;
         }
-        theta = Utils.deadband(theta, Constants.controllerDeadband);
-
-        x = shapeAxis(x, Constants.Drivetrain.TranslationPow);
-        y = shapeAxis(y, Constants.Drivetrain.TranslationPow);
-        theta = shapeAxis(theta, Constants.Drivetrain.RotationPow);
+        theta = shapeAxis(Utils.deadband(theta, Constants.controllerDeadband), Constants.Drivetrain.RotationPow);
 
         double slowModeFactor = (controller.getLeftTriggerAxis() * Constants.Drivetrain.SlowFactor)
             + Constants.Drivetrain.SlowFactorOffset;
