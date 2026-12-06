@@ -68,9 +68,10 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
 
         moduleEncoder = new CANcoder(encoderID, Constants.RioCANBus);
         var steerEncoderConfig = new CANcoderConfiguration();
-        moduleEncoder.getConfigurator().refresh(steerEncoderConfig);
-        steerEncoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 0.5;
-        moduleEncoder.getConfigurator().apply(steerEncoderConfig);
+        if (moduleEncoder.getConfigurator().refresh(steerEncoderConfig).isOK()) {
+            steerEncoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 0.5;
+            moduleEncoder.getConfigurator().apply(steerEncoderConfig);
+        }
 
         encoderPosition = moduleEncoder.getPosition(false);
         encoderAbsolutePosition = moduleEncoder.getAbsolutePosition(false);
@@ -162,7 +163,15 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
         return runOnce(() -> {
             double adjustedEncoderValue = encoderAbsolutePosition.refresh().getValueAsDouble();
             var steerEncoderConfig = new CANcoderConfiguration();
-            moduleEncoder.getConfigurator().refresh(steerEncoderConfig);
+            StatusCode refreshStatus = moduleEncoder.getConfigurator().refresh(steerEncoderConfig);
+            if (!refreshStatus.isOK()) {
+                Elastic.sendNotification(new Elastic.Notification(
+                    Elastic.NotificationLevel.ERROR,
+                    "Calibration Failed",
+                    "Scrappy module " + encoderID + " config refresh failed (" + refreshStatus + ")"
+                ));
+                return;
+            }
             double offset = steerEncoderConfig.MagnetSensor.MagnetOffset;
             double rawEncoderValue = adjustedEncoderValue - offset;
 

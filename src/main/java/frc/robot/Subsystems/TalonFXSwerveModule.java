@@ -63,9 +63,10 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
         // Module CANcoder
         moduleEncoder = new CANcoder(encoderID, Constants.AnyCanivoreCANBus);
         var steerEncoderConfig = new CANcoderConfiguration();
-        moduleEncoder.getConfigurator().refresh(steerEncoderConfig);
-        steerEncoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 0.5;
-        moduleEncoder.getConfigurator().apply(steerEncoderConfig);
+        if (moduleEncoder.getConfigurator().refresh(steerEncoderConfig).isOK()) {
+            steerEncoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 0.5;
+            moduleEncoder.getConfigurator().apply(steerEncoderConfig);
+        }
 
         // Drive TalonFX
         driveMotor = new TalonFX(driveMotorID, Constants.AnyCanivoreCANBus);
@@ -164,7 +165,15 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
         return runOnce(() -> {
             double adjustedEncoderValue = encoderAbsolutePosition.refresh().getValueAsDouble();
             var steerEncoderConfig = new CANcoderConfiguration();
-            moduleEncoder.getConfigurator().refresh(steerEncoderConfig);
+            StatusCode refreshStatus = moduleEncoder.getConfigurator().refresh(steerEncoderConfig);
+            if (!refreshStatus.isOK()) {
+                Elastic.sendNotification(new Elastic.Notification(
+                    Elastic.NotificationLevel.ERROR,
+                    "Calibration Failed",
+                    "Module " + encoderID + " config refresh failed (" + refreshStatus + ")"
+                ));
+                return;
+            }
             double offset = steerEncoderConfig.MagnetSensor.MagnetOffset;
             double rawEncoderValue = adjustedEncoderValue - offset;
 

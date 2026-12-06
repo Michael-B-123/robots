@@ -20,6 +20,7 @@ import com.pathplanner.lib.path.GoalEndState;
 import com.pathplanner.lib.path.PathConstraints;
 import com.pathplanner.lib.path.PathPlannerPath;
 import com.pathplanner.lib.util.PathPlannerLogging;
+import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
@@ -280,11 +281,23 @@ public class Drivetrain extends SubsystemBase {
             Pose2d robotPose = getPose();
             double deadband = Constants.Drivetrain.autoAimDeadband;
 
-            double forwardVelocity = Utils.deadband(visionForwardBackController.calculate(robotPose.getX(), targetPose.getX()), deadband);
-            double sidewaysVelocity = Utils.deadband(visionSidewaysController.calculate(robotPose.getY(), targetPose.getY()), deadband);
-            double angularVelocity = Utils.deadband(
-                visionRotationsController.calculate(robotPose.getRotation().getRadians(), targetPose.getRotation().getRadians()),
-                deadband
+            double forwardVelocity = MathUtil.clamp(
+                Utils.deadband(visionForwardBackController.calculate(robotPose.getX(), targetPose.getX()), deadband),
+                -Constants.attainableMaxModuleSpeedMPS,
+                Constants.attainableMaxModuleSpeedMPS
+            );
+            double sidewaysVelocity = MathUtil.clamp(
+                Utils.deadband(visionSidewaysController.calculate(robotPose.getY(), targetPose.getY()), deadband),
+                -Constants.attainableMaxModuleSpeedMPS,
+                Constants.attainableMaxModuleSpeedMPS
+            );
+            double angularVelocity = MathUtil.clamp(
+                Utils.deadband(
+                    visionRotationsController.calculate(robotPose.getRotation().getRadians(), targetPose.getRotation().getRadians()),
+                    deadband
+                ),
+                -Constants.attainableMaxRotationalVelocityRPS,
+                Constants.attainableMaxRotationalVelocityRPS
             );
 
             driveFieldRelative(new ChassisSpeeds(forwardVelocity, sidewaysVelocity, angularVelocity), robotPose.getRotation());
@@ -370,7 +383,6 @@ public class Drivetrain extends SubsystemBase {
         if (!headingInitialized
             && DriverStation.isDisabled()
             && DriverStation.getAlliance().isPresent()
-            && !vision.hasReceivedMeasurement()
         ) {
             poseEstimator.resetPosition(
                 getGyroscopeRotation(),
