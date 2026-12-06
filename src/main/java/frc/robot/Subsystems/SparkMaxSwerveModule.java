@@ -29,6 +29,7 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
+import frc.robot.Elastic;
 import frc.robot.Utils;
 import java.util.List;
 
@@ -174,9 +175,17 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
             steerMotorEncoder.setPosition(newZero);
 
             if (applyStatus.isOK() && Math.abs(newZero) < 0.01) {
-                System.out.println("Successfully calibrated Scrappy swerve " + encoderID);
+                Elastic.sendNotification(new Elastic.Notification(
+                    Elastic.NotificationLevel.INFO,
+                    "Swerve Calibrated",
+                    "Scrappy module " + encoderID + " calibrated"
+                ));
             } else {
-                System.out.println("Scrappy swerve " + encoderID + " calibration failed (status=" + applyStatus + ", read=" + newZero + ")");
+                Elastic.sendNotification(new Elastic.Notification(
+                    Elastic.NotificationLevel.ERROR,
+                    "Calibration Failed",
+                    "Scrappy module " + encoderID + " (status=" + applyStatus + ", read=" + newZero + ")"
+                ));
             }
         }).ignoringDisable(true).withName("Calibrate");
     }

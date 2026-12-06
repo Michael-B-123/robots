@@ -27,6 +27,7 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
+import frc.robot.Elastic;
 import frc.robot.Utils;
 import java.util.List;
 
@@ -175,9 +176,17 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
             double newZero = Utils.wrapHalfRotation(encoderAbsolutePosition.waitForUpdate(0.1).getValueAsDouble());
 
             if (applyStatus.isOK() && Math.abs(newZero) < 0.01) {
-                System.out.println("Successfully calibrated swerve " + encoderID);
+                Elastic.sendNotification(new Elastic.Notification(
+                    Elastic.NotificationLevel.INFO,
+                    "Swerve Calibrated",
+                    "Module " + encoderID + " calibrated"
+                ));
             } else {
-                System.out.println("Swerve " + encoderID + " calibration failed (status=" + applyStatus + ", read=" + newZero + ")");
+                Elastic.sendNotification(new Elastic.Notification(
+                    Elastic.NotificationLevel.ERROR,
+                    "Calibration Failed",
+                    "Module " + encoderID + " (status=" + applyStatus + ", read=" + newZero + ")"
+                ));
             }
         }).ignoringDisable(true).withName("Calibrate");
     }

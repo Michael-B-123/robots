@@ -1,7 +1,5 @@
 package frc.robot;
 
-import edu.wpi.first.wpilibj.Alert;
-import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.RobotController;
 
@@ -18,10 +16,6 @@ public enum RobotIdentity {
 
     private static RobotIdentity currentRobot = null;
     private static boolean usingFallback = false;
-    private static final Alert fallbackAlert = new Alert(
-        "Unknown roboRIO serial number — using fallback robot profile",
-        AlertType.kWarning
-    );
 
     public static RobotIdentity getRobot() {
         if (currentRobot != null) {
@@ -46,8 +40,11 @@ public enum RobotIdentity {
 
         currentRobot = Constants.Identity.FALLBACK_ROBOT;
         usingFallback = true;
-        fallbackAlert.setText("Unknown roboRIO serial '" + serial + "' — falling back to " + currentRobot.name());
-        fallbackAlert.set(true);
+        Elastic.sendNotification(new Elastic.Notification(
+            Elastic.NotificationLevel.WARNING,
+            "Unknown roboRIO Serial",
+            "Serial '" + serial + "' — falling back to " + currentRobot.name()
+        ));
         System.err.println("[RobotIdentity] WARNING: Unknown roboRIO serial '" + serial + "'. Falling back to " + currentRobot.name());
         return currentRobot;
     }

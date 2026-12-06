@@ -54,6 +54,7 @@ import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.Commands.DriveFieldRelative;
 import frc.robot.Constants;
+import frc.robot.Elastic;
 import frc.robot.Utils;
 import java.util.List;
 import java.util.Optional;
@@ -200,6 +201,11 @@ public class Drivetrain extends SubsystemBase {
         } catch (Exception e) {
             e.printStackTrace();
             pathPlannerConfigAlert.set(true);
+            Elastic.sendNotification(new Elastic.Notification(
+                Elastic.NotificationLevel.ERROR,
+                "PathPlanner Config Failed",
+                "RobotConfig failed to load — autos disabled"
+            ));
         }
 
         if (config != null) {
@@ -409,7 +415,6 @@ public class Drivetrain extends SubsystemBase {
 
     public Command calibrate() {
         return parallel(
-            runOnce(() -> System.out.println("Swerve calibration triggered")),
             modules[0].calibrate(),
             modules[1].calibrate(),
             modules[2].calibrate(),
