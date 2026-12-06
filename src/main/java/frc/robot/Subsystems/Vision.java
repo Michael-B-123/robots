@@ -11,6 +11,7 @@ import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -21,20 +22,40 @@ import java.util.Optional;
 import org.photonvision.EstimatedRobotPose;
 import org.photonvision.PhotonCamera;
 import org.photonvision.PhotonPoseEstimator;
+import org.photonvision.simulation.PhotonCameraSim;
+import org.photonvision.simulation.SimCameraProperties;
+import org.photonvision.simulation.VisionSystemSim;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
 
 public class Vision {
     private record CameraSetup(PhotonCamera camera, PhotonPoseEstimator estimator) {}
     private final List<CameraSetup> cameras = new ArrayList<>();
+    private final VisionSystemSim visionSim;
     private boolean hasReceivedVisionMeasurement;
 
     public Vision() {
+        visionSim = RobotBase.isSimulation() ? new VisionSystemSim("main") : null;
+        if (visionSim != null) {
+            visionSim.addAprilTags(Constants.Drivetrain.FieldLayout);
+        }
+
         for (Constants.Drivetrain.CameraConfig cameraConfig : Constants.Drivetrain.Cameras) {
+            PhotonCamera camera = new PhotonCamera(cameraConfig.name());
             cameras.add(new CameraSetup(
-                new PhotonCamera(cameraConfig.name()),
+                camera,
                 new PhotonPoseEstimator(Constants.Drivetrain.FieldLayout, cameraConfig.transform())
             ));
+            if (visionSim != null) {
+                PhotonCameraSim cameraSim = new PhotonCameraSim(camera, new SimCameraProperties());
+                visionSim.addCamera(cameraSim, cameraConfig.transform());
+            }
+        }
+    }
+
+    public void updateSim(Pose2d simPose) {
+        if (visionSim != null) {
+            visionSim.update(simPose);
         }
     }
 

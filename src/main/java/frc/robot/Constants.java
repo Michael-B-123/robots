@@ -15,6 +15,8 @@ import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj.RobotBase;
+import frc.robot.Subsystems.SimSwerveModule;
 import frc.robot.Subsystems.SparkMaxSwerveModule;
 import frc.robot.Subsystems.SwerveModule;
 import frc.robot.Subsystems.TalonFXSwerveModule;
@@ -131,6 +133,14 @@ public final class Constants {
         public static final int RearRightDriveID  = 10, RearRightSteerID = 11, RearRightEncoderID = 12;
 
         public static SwerveModule[] createModuleArray() {
+            if (RobotBase.isSimulation()) {
+                return new SwerveModule[] {
+                    new SimSwerveModule(0),
+                    new SimSwerveModule(1),
+                    new SimSwerveModule(2),
+                    new SimSwerveModule(3)
+                };
+            }
             if (RobotIdentity.isScrappy()) {
                 return new SwerveModule[] {
                     new SparkMaxSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),

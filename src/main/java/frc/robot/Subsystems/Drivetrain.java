@@ -360,6 +360,12 @@ public class Drivetrain extends SubsystemBase {
         }
     }
 
+    @Override
+    public void simulationPeriodic() {
+        IMU.getSimState().addYaw(Math.toDegrees(getChassisSpeed().omegaRadiansPerSecond * 0.02));
+        vision.updateSim(getPose());
+    }
+
     private void setHeadingOffset() {
         if (!headingInitialized
             && DriverStation.isDisabled()
