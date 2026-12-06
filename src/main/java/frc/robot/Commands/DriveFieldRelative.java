@@ -1,7 +1,6 @@
 package frc.robot.Commands;
 
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
@@ -30,11 +29,6 @@ public class DriveFieldRelative extends Command {
 
     @Override
     public void execute() {
-        if (DriverStation.isAutonomous()) {
-            swerve.drive(new ChassisSpeeds());
-            return;
-        }
-
         double x = controller.getLeftX();
         double y = controller.getLeftY();
         double theta = controller.getRightX();
