@@ -238,8 +238,7 @@ public final class Constants {
                 Modules.ScrappyWheelDiameterMeters / 2.0,
                 ScrappyMaxModuleSpeedMPS,
                 0.9,
-                DCMotor.getNEO(1),
-                1.0 / Modules.ScrappyDriveGearRatio,
+                DCMotor.getNEO(1).withReduction(1.0 / Modules.ScrappyDriveGearRatio),
                 40.0,
                 1
             ),
@@ -253,8 +252,7 @@ public final class Constants {
                 Modules.MainWheelDiameterMeters / 2.0,
                 MainMaxModuleSpeedMPS,
                 1.2,
-                DCMotor.getKrakenX60(1),
-                1.0 / Modules.MainDriveGearRatio,
+                DCMotor.getKrakenX60(1).withReduction(1.0 / Modules.MainDriveGearRatio),
                 Modules.DriveMotorsLowSupplyCurrentLimit,
                 1
             ),
