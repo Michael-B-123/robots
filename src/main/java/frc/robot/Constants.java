@@ -227,41 +227,48 @@ public final class Constants {
         // PathPlanner RobotConfigs (rough MOI formula: I = (1/12) * m * (L^2 + W^2))
         public static final double ScrappyMassKg = 13.6;
         public static final double ScrappyMOIKgM2 = 0.615;
+        public static final double ScrappyPPMaxDriveSpeedMPS = 4.2; // Below NEO 1.1 free speed (4.473 m/s @ 6.75:1)
         public static final double MainMassKg = Units.lbsToKilograms(135.0);
         public static final double MainMOIKgM2 = (1.0 / 12.0) * MainMassKg
             * (wheelBase * wheelBase + trackWidth * trackWidth);
 
-        public static final RobotConfig ScrappyRobotConfig = new RobotConfig(
-            ScrappyMassKg,
-            ScrappyMOIKgM2,
-            new ModuleConfig(
-                Modules.ScrappyWheelDiameterMeters / 2.0,
-                ScrappyMaxModuleSpeedMPS,
-                0.9,
-                DCMotor.getNEO(1).withReduction(1.0 / Modules.ScrappyDriveGearRatio),
-                40.0,
-                1
-            ),
-            moduleLocations
-        );
+        public static RobotConfig createScrappyRobotConfig() {
+            return new RobotConfig(
+                ScrappyMassKg,
+                ScrappyMOIKgM2,
+                new ModuleConfig(
+                    Modules.ScrappyWheelDiameterMeters / 2.0,
+                    ScrappyPPMaxDriveSpeedMPS,
+                    0.9,
+                    DCMotor.getNEO(1).withReduction(1.0 / Modules.ScrappyDriveGearRatio),
+                    40.0,
+                    1
+                ),
+                moduleLocations
+            );
+        }
 
-        public static final RobotConfig MainRobotConfig = new RobotConfig(
-            MainMassKg,
-            MainMOIKgM2,
-            new ModuleConfig(
-                Modules.MainWheelDiameterMeters / 2.0,
-                MainMaxModuleSpeedMPS,
-                1.2,
-                DCMotor.getKrakenX60(1).withReduction(1.0 / Modules.MainDriveGearRatio),
-                Modules.DriveMotorsLowSupplyCurrentLimit,
-                1
-            ),
-            moduleLocations
-        );
+        public static RobotConfig createMainRobotConfig() {
+            return new RobotConfig(
+                MainMassKg,
+                MainMOIKgM2,
+                new ModuleConfig(
+                    Modules.MainWheelDiameterMeters / 2.0,
+                    MainMaxModuleSpeedMPS,
+                    1.2,
+                    DCMotor.getKrakenX60(1).withReduction(1.0 / Modules.MainDriveGearRatio),
+                    Modules.DriveMotorsLowSupplyCurrentLimit,
+                    1
+                ),
+                moduleLocations
+            );
+        }
 
-        public static final RobotConfig PathPlannerConfig = RobotIdentity.isScrappy()
-            ? ScrappyRobotConfig
-            : MainRobotConfig;
+        public static RobotConfig getPathPlannerConfig() {
+            return RobotIdentity.isScrappy()
+                ? createScrappyRobotConfig()
+                : createMainRobotConfig();
+        }
     }
 
     public static final class Blinkin {

@@ -199,7 +199,7 @@ public class Drivetrain extends SubsystemBase {
 
         RobotConfig config = null;
         try {
-            config = Constants.Drivetrain.PathPlannerConfig;
+            config = Constants.Drivetrain.getPathPlannerConfig();
         } catch (Exception e) {
             e.printStackTrace();
             try {
