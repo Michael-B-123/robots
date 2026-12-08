@@ -199,15 +199,20 @@ public class Drivetrain extends SubsystemBase {
 
         RobotConfig config = null;
         try {
-            config = RobotConfig.fromGUISettings();
+            config = Constants.Drivetrain.PathPlannerConfig;
         } catch (Exception e) {
             e.printStackTrace();
-            pathPlannerConfigAlert.set(true);
-            Elastic.sendNotification(new Elastic.Notification(
-                Elastic.NotificationLevel.ERROR,
-                "PathPlanner Config Failed",
-                "RobotConfig failed to load — autos disabled"
-            ));
+            try {
+                config = RobotConfig.fromGUISettings();
+            } catch (Exception guiException) {
+                guiException.printStackTrace();
+                pathPlannerConfigAlert.set(true);
+                Elastic.sendNotification(new Elastic.Notification(
+                    Elastic.NotificationLevel.ERROR,
+                    "PathPlanner Config Failed",
+                    "Code and GUI RobotConfig failed to load — autos disabled"
+                ));
+            }
         }
 
         if (config != null) {

@@ -1,6 +1,8 @@
 package frc.robot;
 
 import com.ctre.phoenix6.CANBus;
+import com.pathplanner.lib.config.ModuleConfig;
+import com.pathplanner.lib.config.RobotConfig;
 import edu.wpi.first.apriltag.AprilTag;
 import edu.wpi.first.apriltag.AprilTagFieldLayout;
 import edu.wpi.first.apriltag.AprilTagFields;
@@ -14,6 +16,7 @@ import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
+import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.RobotBase;
 import frc.robot.Subsystems.SimSwerveModule;
@@ -220,6 +223,47 @@ public final class Constants {
 
         public static final double TranslationMaxAccelMPS2 = 25.0;
         public static final double RotationMaxAccelRadPS2 = 50.0;
+
+        // PathPlanner RobotConfigs (rough MOI formula: I = (1/12) * m * (L^2 + W^2))
+        public static final double ScrappyMassKg = 13.6;
+        public static final double ScrappyMOIKgM2 = 0.615;
+        public static final double MainMassKg = Units.lbsToKilograms(135.0);
+        public static final double MainMOIKgM2 = (1.0 / 12.0) * MainMassKg
+            * (wheelBase * wheelBase + trackWidth * trackWidth);
+
+        public static final RobotConfig ScrappyRobotConfig = new RobotConfig(
+            ScrappyMassKg,
+            ScrappyMOIKgM2,
+            new ModuleConfig(
+                Modules.ScrappyWheelDiameterMeters / 2.0,
+                ScrappyMaxModuleSpeedMPS,
+                0.9,
+                DCMotor.getNEO(1),
+                1.0 / Modules.ScrappyDriveGearRatio,
+                40.0,
+                1
+            ),
+            moduleLocations
+        );
+
+        public static final RobotConfig MainRobotConfig = new RobotConfig(
+            MainMassKg,
+            MainMOIKgM2,
+            new ModuleConfig(
+                Modules.MainWheelDiameterMeters / 2.0,
+                MainMaxModuleSpeedMPS,
+                1.2,
+                DCMotor.getKrakenX60(1),
+                1.0 / Modules.MainDriveGearRatio,
+                Modules.DriveMotorsLowSupplyCurrentLimit,
+                1
+            ),
+            moduleLocations
+        );
+
+        public static final RobotConfig PathPlannerConfig = RobotIdentity.isScrappy()
+            ? ScrappyRobotConfig
+            : MainRobotConfig;
     }
 
     public static final class Blinkin {
