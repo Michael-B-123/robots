@@ -66,7 +66,7 @@ public final class Constants {
     };
 
     // Velocity constraints for swerve desaturation & open-loop scaling
-    public static final double ScrappyMaxModuleSpeedMPS = 4.572; // 15 ft/s (verified empirically on Scrappy)
+    public static final double ScrappyMaxModuleSpeedMPS = 4.2;   // Below NEO 1.1 free speed (4.473 m/s @ 6.75:1)
     public static final double MainMaxModuleSpeedMPS = 5.45;     // ~90% of MK5n R3 Kraken X60 free speed
     public static final double DriveBaseRadius = moduleLocations[0].getNorm();
     public static final double attainableMaxModuleSpeedMPS = RobotIdentity.isScrappy()
@@ -225,12 +225,16 @@ public final class Constants {
         public static final double RotationMaxAccelRadPS2 = 50.0;
 
         // PathPlanner RobotConfigs (rough MOI formula: I = (1/12) * m * (L^2 + W^2))
-        public static final double ScrappyMassKg = 13.6;
-        public static final double ScrappyMOIKgM2 = 0.615;
-        public static final double ScrappyPPMaxDriveSpeedMPS = 4.2; // Below NEO 1.1 free speed (4.473 m/s @ 6.75:1)
-        public static final double MainMassKg = Units.lbsToKilograms(135.0);
+        public static final double ScrappyMassKg = Units.lbsToKilograms(30.0);
+        public static final double ScrappyBumperSizeMeters = Units.inchesToMeters(20.5);
+        public static final double ScrappyMOIKgM2 = (1.0 / 12.0) * ScrappyMassKg
+            * (ScrappyBumperSizeMeters * ScrappyBumperSizeMeters + ScrappyBumperSizeMeters * ScrappyBumperSizeMeters);
+
+        public static final double MainMassKg = Units.lbsToKilograms(115.0);
+        public static final double MainBumperLengthMeters = Units.inchesToMeters(29.16);
+        public static final double MainBumperWidthMeters = Units.inchesToMeters(36.25);
         public static final double MainMOIKgM2 = (1.0 / 12.0) * MainMassKg
-            * (wheelBase * wheelBase + trackWidth * trackWidth);
+            * (MainBumperLengthMeters * MainBumperLengthMeters + MainBumperWidthMeters * MainBumperWidthMeters);
 
         public static RobotConfig createScrappyRobotConfig() {
             return new RobotConfig(
@@ -238,7 +242,7 @@ public final class Constants {
                 ScrappyMOIKgM2,
                 new ModuleConfig(
                     Modules.ScrappyWheelDiameterMeters / 2.0,
-                    ScrappyPPMaxDriveSpeedMPS,
+                    ScrappyMaxModuleSpeedMPS,
                     0.9,
                     DCMotor.getNEO(1).withReduction(1.0 / Modules.ScrappyDriveGearRatio),
                     40.0,
