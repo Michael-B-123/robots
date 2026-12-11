@@ -7,7 +7,7 @@ import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
 import frc.robot.Constants;
 
-public class SimSparkMaxSwerveModule extends SparkMaxSwerveModule implements SimSwerveModule {
+public class SimSparkMaxSwerveModule extends SparkMaxSwerveModule {
     private final DCMotorSim driveSim;
     private final DCMotorSim steerSim;
     private final SparkMaxSim driveSparkSim;
@@ -19,14 +19,14 @@ public class SimSparkMaxSwerveModule extends SparkMaxSwerveModule implements Sim
         DCMotor driveMotorModel = DCMotor.getNEO(1);
         double driveGearing = 1.0 / Constants.Modules.ScrappyDriveGearRatio;
         driveSim = new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(driveMotorModel, DRIVE_MOI_KG_M2, driveGearing),
+            LinearSystemId.createDCMotorSystem(driveMotorModel, Constants.Modules.SimDriveMOIKgM2, driveGearing),
             driveMotorModel
         );
 
         DCMotor steerMotorModel = DCMotor.getNEO(1);
         double steerGearing = 1.0 / Constants.Modules.ScrappySteerGearRatio;
         steerSim = new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(steerMotorModel, STEER_MOI_KG_M2, steerGearing),
+            LinearSystemId.createDCMotorSystem(steerMotorModel, Constants.Modules.SimSteerMOIKgM2, steerGearing),
             steerMotorModel
         );
 

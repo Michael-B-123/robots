@@ -135,6 +135,9 @@ public final class Constants {
         public static final double DriveMotorsHighSupplyCurrentSeconds = 1;
         public static final double SteerMotorsSupplyCurrentLimit = 20;
 
+        public static final double SimDriveMOIKgM2 = 0.025;
+        public static final double SimSteerMOIKgM2 = 0.004;
+
         // Shared Swerve CAN IDs
         public static final int FrontLeftDriveID  = 4, FrontLeftSteerID  = 5, FrontLeftEncoderID  = 6;
         public static final int FrontRightDriveID = 1, FrontRightSteerID = 2, FrontRightEncoderID = 3;

@@ -6,7 +6,7 @@ import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
 import frc.robot.Constants;
 
-public class SimTalonFXSwerveModule extends TalonFXSwerveModule implements SimSwerveModule {
+public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
     private final DCMotorSim driveSim;
     private final DCMotorSim steerSim;
 
@@ -16,13 +16,13 @@ public class SimTalonFXSwerveModule extends TalonFXSwerveModule implements SimSw
         DCMotor driveMotorModel = DCMotor.getKrakenX60(1);
         double driveGearing = 1.0 / Constants.Modules.MainDriveGearRatio;
         driveSim = new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(driveMotorModel, DRIVE_MOI_KG_M2, driveGearing),
+            LinearSystemId.createDCMotorSystem(driveMotorModel, Constants.Modules.SimDriveMOIKgM2, driveGearing),
             driveMotorModel
         );
 
         DCMotor steerMotorModel = DCMotor.getKrakenX44(1);
         steerSim = new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(steerMotorModel, STEER_MOI_KG_M2, Constants.Modules.MainSteerRotorToSensorRatio),
+            LinearSystemId.createDCMotorSystem(steerMotorModel, Constants.Modules.SimSteerMOIKgM2, Constants.Modules.MainSteerRotorToSensorRatio),
             steerMotorModel
         );
     }
