@@ -290,22 +290,19 @@ public class Drivetrain extends SubsystemBase {
             Pose2d robotPose = getPose();
             double deadband = Constants.Drivetrain.autoAimDeadband;
 
-            double forwardVelocity = MathUtil.clamp(
+            double forwardVelocity = Utils.clampMagnitude(
                 Utils.deadband(visionForwardBackController.calculate(robotPose.getX(), targetPose.getX()), deadband),
-                -Constants.attainableMaxModuleSpeedMPS,
                 Constants.attainableMaxModuleSpeedMPS
             );
-            double sidewaysVelocity = MathUtil.clamp(
+            double sidewaysVelocity = Utils.clampMagnitude(
                 Utils.deadband(visionSidewaysController.calculate(robotPose.getY(), targetPose.getY()), deadband),
-                -Constants.attainableMaxModuleSpeedMPS,
                 Constants.attainableMaxModuleSpeedMPS
             );
-            double angularVelocity = MathUtil.clamp(
+            double angularVelocity = Utils.clampMagnitude(
                 Utils.deadband(
                     visionRotationsController.calculate(robotPose.getRotation().getRadians(), targetPose.getRotation().getRadians()),
                     deadband
                 ),
-                -Constants.attainableMaxRotationalVelocityRPS,
                 Constants.attainableMaxRotationalVelocityRPS
             );
 

@@ -17,4 +17,8 @@ public final class Utils {
     public static double wrapHalfRotation(double rotations) {
         return MathUtil.inputModulus(rotations, -0.5, 0.5);
     }
+
+    public static double clampMagnitude(double value, double maxMagnitude) {
+        return MathUtil.clamp(value, -maxMagnitude, maxMagnitude);
+    }
 }
