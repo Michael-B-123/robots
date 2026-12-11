@@ -24,7 +24,9 @@ import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
 import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
@@ -271,7 +273,10 @@ public class Drivetrain extends SubsystemBase {
     }
 
     public Optional<Pose2d> getTargetPose(int tagId, Translation2d offset, Rotation2d theta) {
-        return Vision.getTargetPose(tagId, offset, theta);
+        Optional<Pose3d> tag = Constants.Drivetrain.FieldLayout.getTagPose(tagId);
+        if (tag.isEmpty()) return Optional.empty();
+        Pose2d targetPose = tag.get().toPose2d().transformBy(new Transform2d(offset.unaryMinus(), theta));
+        return Optional.of(targetPose);
     }
 
     public Command aimAtTag(int tagId, Translation2d offset, Rotation2d theta) {
