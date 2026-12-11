@@ -144,36 +144,27 @@ public final class Constants {
         public static final int RearLeftDriveID   = 7, RearLeftSteerID   = 8, RearLeftEncoderID   = 9;
         public static final int RearRightDriveID  = 10, RearRightSteerID = 11, RearRightEncoderID = 12;
 
+        @FunctionalInterface
+        private interface ModuleFactory {
+            SwerveModule create(int driveID, int steerID, int encoderID);
+        }
+
         public static SwerveModule[] createModuleArray() {
+            ModuleFactory factory;
             if (RobotBase.isSimulation()) {
-                if (RobotIdentity.isScrappy()) {
-                    return new SwerveModule[] {
-                        new SimSparkMaxSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
-                        new SimSparkMaxSwerveModule(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
-                        new SimSparkMaxSwerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
-                        new SimSparkMaxSwerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
-                    };
-                }
-                return new SwerveModule[] {
-                    new SimTalonFXSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
-                    new SimTalonFXSwerveModule(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
-                    new SimTalonFXSwerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
-                    new SimTalonFXSwerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
-                };
-            }
-            if (RobotIdentity.isScrappy()) {
-                return new SwerveModule[] {
-                    new SparkMaxSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
-                    new SparkMaxSwerveModule(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
-                    new SparkMaxSwerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
-                    new SparkMaxSwerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
-                };
+                factory = RobotIdentity.isScrappy()
+                    ? SimSparkMaxSwerveModule::new
+                    : SimTalonFXSwerveModule::new;
+            } else {
+                factory = RobotIdentity.isScrappy()
+                    ? SparkMaxSwerveModule::new
+                    : TalonFXSwerveModule::new;
             }
             return new SwerveModule[] {
-                new TalonFXSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
-                new TalonFXSwerveModule(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
-                new TalonFXSwerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
-                new TalonFXSwerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
+                factory.create(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
+                factory.create(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
+                factory.create(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
+                factory.create(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
             };
         }
     }

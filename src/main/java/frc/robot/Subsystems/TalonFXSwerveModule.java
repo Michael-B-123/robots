@@ -29,7 +29,6 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.Elastic;
 import frc.robot.Utils;
-import java.util.List;
 
 public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
     protected final TalonFX driveMotor;

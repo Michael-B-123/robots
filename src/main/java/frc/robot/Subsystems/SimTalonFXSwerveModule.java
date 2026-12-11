@@ -7,6 +7,8 @@ import edu.wpi.first.wpilibj.simulation.DCMotorSim;
 import frc.robot.Constants;
 
 public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
+    private static final double DRIVE_GEARING = 1.0 / Constants.Modules.MainDriveGearRatio;
+
     private final DCMotorSim driveSim;
     private final DCMotorSim steerSim;
 
@@ -14,9 +16,8 @@ public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
         super(driveMotorID, steerMotorID, encoderID);
 
         DCMotor driveMotorModel = DCMotor.getKrakenX60(1);
-        double driveGearing = 1.0 / Constants.Modules.MainDriveGearRatio;
         driveSim = new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(driveMotorModel, Constants.Modules.SimDriveMOIKgM2, driveGearing),
+            LinearSystemId.createDCMotorSystem(driveMotorModel, Constants.Modules.SimDriveMOIKgM2, DRIVE_GEARING),
             driveMotorModel
         );
 
@@ -43,9 +44,8 @@ public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
         driveSim.update(0.02);
         steerSim.update(0.02);
 
-        double driveGearing = 1.0 / Constants.Modules.MainDriveGearRatio;
-        driveSimState.setRawRotorPosition(driveSim.getAngularPositionRotations() * driveGearing);
-        driveSimState.setRotorVelocity((driveSim.getAngularVelocityRPM() / 60.0) * driveGearing);
+        driveSimState.setRawRotorPosition(driveSim.getAngularPositionRotations() * DRIVE_GEARING);
+        driveSimState.setRotorVelocity((driveSim.getAngularVelocityRPM() / 60.0) * DRIVE_GEARING);
 
         double steerRotations = steerSim.getAngularPositionRotations();
         double steerRPS = steerSim.getAngularVelocityRPM() / 60.0;
