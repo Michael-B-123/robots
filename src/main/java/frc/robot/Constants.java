@@ -221,9 +221,6 @@ public final class Constants {
         public static final double SlowFactor = 3;
         public static final double SlowFactorOffset = 1;
 
-        public static final double TranslationMaxAccelMPS2 = 25.0;
-        public static final double RotationMaxAccelRadPS2 = 50.0;
-
         // PathPlanner RobotConfigs (rough MOI formula: I = (1/12) * m * (L^2 + W^2))
         public static final double ScrappyMassKg = Units.lbsToKilograms(30.0);
         public static final double ScrappyBumperSizeMeters = Units.inchesToMeters(20.5);
