@@ -32,10 +32,10 @@ import frc.robot.Utils;
 import java.util.List;
 
 public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
-    private final TalonFX driveMotor;
+    protected final TalonFX driveMotor;
     private final int encoderID;
-    private final TalonFX steerMotor;
-    private final CANcoder moduleEncoder;
+    protected final TalonFX steerMotor;
+    protected final CANcoder moduleEncoder;
 
     private final MotionMagicVoltage steerMotionMagicRequest = new MotionMagicVoltage(0);
     private final VoltageOut driveVoltageRequest = new VoltageOut(0);

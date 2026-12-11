@@ -34,16 +34,16 @@ import frc.robot.Utils;
 import java.util.List;
 
 public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule {
-    private final SparkMax driveMotor;
+    protected final SparkMax driveMotor;
     private final int driveMotorID;
     private final RelativeEncoder driveMotorEncoder;
 
-    private final SparkMax steerMotor;
+    protected final SparkMax steerMotor;
     private final RelativeEncoder steerMotorEncoder;
     private final SparkClosedLoopController steerController;
 
     private final int encoderID;
-    private final CANcoder moduleEncoder;
+    protected final CANcoder moduleEncoder;
     private final StatusSignal<Angle> encoderAbsolutePosition;
     private final StatusSignal<AngularVelocity> encoderVelocity;
 

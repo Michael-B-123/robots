@@ -19,7 +19,8 @@ import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.RobotBase;
-import frc.robot.Subsystems.SimSwerveModule;
+import frc.robot.Subsystems.SimSparkMaxSwerveModule;
+import frc.robot.Subsystems.SimTalonFXSwerveModule;
 import frc.robot.Subsystems.SparkMaxSwerveModule;
 import frc.robot.Subsystems.SwerveModule;
 import frc.robot.Subsystems.TalonFXSwerveModule;
@@ -142,11 +143,19 @@ public final class Constants {
 
         public static SwerveModule[] createModuleArray() {
             if (RobotBase.isSimulation()) {
+                if (RobotIdentity.isScrappy()) {
+                    return new SwerveModule[] {
+                        new SimSparkMaxSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
+                        new SimSparkMaxSwerveModule(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
+                        new SimSparkMaxSwerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
+                        new SimSparkMaxSwerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
+                    };
+                }
                 return new SwerveModule[] {
-                    new SimSwerveModule(0),
-                    new SimSwerveModule(1),
-                    new SimSwerveModule(2),
-                    new SimSwerveModule(3)
+                    new SimTalonFXSwerveModule(FrontLeftDriveID, FrontLeftSteerID, FrontLeftEncoderID),
+                    new SimTalonFXSwerveModule(FrontRightDriveID, FrontRightSteerID, FrontRightEncoderID),
+                    new SimTalonFXSwerveModule(RearLeftDriveID, RearLeftSteerID, RearLeftEncoderID),
+                    new SimTalonFXSwerveModule(RearRightDriveID, RearRightSteerID, RearRightEncoderID)
                 };
             }
             if (RobotIdentity.isScrappy()) {
