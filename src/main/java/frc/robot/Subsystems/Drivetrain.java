@@ -7,10 +7,7 @@ import static edu.wpi.first.wpilibj2.command.Commands.parallel;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
-import com.ctre.phoenix6.configs.CANrangeConfiguration;
-import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.Pigeon2;
-import com.ctre.phoenix6.signals.UpdateModeValue;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.config.RobotConfig;
@@ -38,13 +35,12 @@ import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.networktables.StructPublisher;
 import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.Distance;
 import edu.wpi.first.units.measure.Voltage;
 import edu.wpi.first.util.sendable.SendableBuilder;
-import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
-import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -67,9 +63,7 @@ public class Drivetrain extends SubsystemBase {
     private final StatusSignal<Angle> pigeonYaw;
     private final StatusSignal<AngularVelocity> pigeonYawRate;
 
-    private final Optional<CANrange> CANRange;
-    private final Optional<StatusSignal<Distance>> canRangeDistance;
-    private final Optional<StatusSignal<Boolean>> canRangeDetected;
+    private final CANRange canRange;
 
     public final SwerveModule[] modules;
     private final SwerveDriveKinematics kinematics;
@@ -82,7 +76,6 @@ public class Drivetrain extends SubsystemBase {
     private final SwerveDriveOdometry simOdometry;
     private final Vision vision = new Vision();
     private boolean headingInitialized;
-    private boolean crashAvoidance;
     private final Field2d field = new Field2d();
 
     private final Alert pigeonNotConnectedAlert = new Alert("Pigeon disconnected!", AlertType.kError);
@@ -106,42 +99,14 @@ public class Drivetrain extends SubsystemBase {
             .getStructTopic("Desired Speeds", ChassisSpeeds.struct)
             .publish();
 
-    public Drivetrain(SwerveModule[] modules, CommandXboxController controller) {
+    public Drivetrain(SwerveModule[] modules, CommandXboxController controller, CANRange canRange) {
+        this.canRange = canRange;
+
         IMU = new Pigeon2(Constants.PigeonID, Constants.AnyCanivoreCANBus);
         pigeonYaw = IMU.getYaw(false);
         pigeonYawRate = IMU.getAngularVelocityZWorld(false);
         BaseStatusSignal.setUpdateFrequencyForAll(Constants.OdometrySignalFrequencyHz, pigeonYaw, pigeonYawRate);
         IMU.optimizeBusUtilization();
-
-        if (Constants.HAS_CANRANGE) {
-            CANrange cr = new CANrange(Constants.CANRangeID, Constants.AnyCanivoreCANBus);
-            CANrangeConfiguration crConfig = new CANrangeConfiguration();
-            crConfig.ToFParams.UpdateMode = UpdateModeValue.LongRangeUserFreq;
-            crConfig.ToFParams.UpdateFrequency = Constants.TelemetrySignalFrequencyHz;
-            crConfig.ProximityParams.MinSignalStrengthForValidMeasurement = 2500;
-            crConfig.ProximityParams.ProximityThreshold = Constants.ProximityThreshold;
-            crConfig.ProximityParams.ProximityHysteresis = Constants.ProximityHysteresis;
-            cr.getConfigurator().apply(crConfig);
-            if (RobotBase.isSimulation()) {
-                cr.getSimState().setDistance(10.0);
-            }
-
-            StatusSignal<Distance> distSig = cr.getDistance(false);
-            StatusSignal<Boolean> detSig = cr.getIsDetected(false);
-            BaseStatusSignal.setUpdateFrequencyForAll(Constants.TelemetrySignalFrequencyHz, distSig, detSig);
-            cr.optimizeBusUtilization();
-
-            CANRange = Optional.of(cr);
-            canRangeDistance = Optional.of(distSig);
-            canRangeDetected = Optional.of(detSig);
-
-            SmartDashboard.putBoolean("Crash avoidance", false);
-        }
-        else {
-            CANRange = Optional.empty();
-            canRangeDistance = Optional.empty();
-            canRangeDetected = Optional.empty();
-        }
 
         this.modules = modules;
         refreshCtreSignals();
@@ -230,11 +195,7 @@ public class Drivetrain extends SubsystemBase {
     }
 
     private void refreshCtreSignals() {
-        if (CANRange.isPresent()) {
-            BaseStatusSignal.refreshAll(pigeonYaw, pigeonYawRate, canRangeDistance.get(), canRangeDetected.get());
-        } else {
-            BaseStatusSignal.refreshAll(pigeonYaw, pigeonYawRate);
-        }
+        BaseStatusSignal.refreshAll(pigeonYaw, pigeonYawRate);
     }
 
     private void runDriveCharacterizationVolts(Voltage volts) {
@@ -380,16 +341,8 @@ public class Drivetrain extends SubsystemBase {
         pigeonNotConnectedAlert.set(!IMU.isConnected());
         measuredSpeedsPublisher.set(getChassisSpeed());
         measuredSwerveStatesPublisher.set(getModuleStates());
-
-        if (CANRange.isPresent()) {
-            crashAvoidance = SmartDashboard.getBoolean("Crash avoidance", false);
-            double distanceMeters = canRangeDistance.get().getValueAsDouble();
-            SmartDashboard.putBoolean("CANRange proximity", canRangeDetected.get().getValue());
-            SmartDashboard.putNumber("CANRange distance", Utils.roundToPlaces(distanceMeters, 2));
-            SmartDashboard.putNumber(
-                "CANRange distance to center",
-                Utils.roundToPlaces(distanceMeters + Constants.CANRangeToCenter, 2)
-            );
+        if (canRange != null) {
+            canRange.update();
         }
     }
 
@@ -414,10 +367,6 @@ public class Drivetrain extends SubsystemBase {
                 }
             }
         }
-    }
-
-    public boolean getIsDetected() {
-        return canRangeDetected.map(StatusSignal::getValue).orElse(false);
     }
 
     public Rotation2d getFieldRotationTransform() {
@@ -509,7 +458,7 @@ public class Drivetrain extends SubsystemBase {
     public void driveFieldRelative(ChassisSpeeds fieldSpeeds, Rotation2d heading) {
         ChassisSpeeds robotRelative = ChassisSpeeds.fromFieldRelativeSpeeds(fieldSpeeds, heading);
 
-        if (Constants.HAS_CANRANGE && crashAvoidance && getIsDetected() && robotRelative.vxMetersPerSecond > 0) {
+        if (canRange != null && canRange.isCrashAvoidanceTriggered() && robotRelative.vxMetersPerSecond > 0) {
             robotRelative.vxMetersPerSecond = 0;
         }
 

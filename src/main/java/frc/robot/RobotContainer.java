@@ -11,6 +11,7 @@ import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Subsystems.Blinkin;
+import frc.robot.Subsystems.CANRange;
 import frc.robot.Subsystems.Drivetrain;
 
 public class RobotContainer {
@@ -20,9 +21,10 @@ public class RobotContainer {
     private final Trigger xButton = driveController.x();
     private final Trigger bButton = driveController.b();
 
+    public final CANRange canRange = Constants.HAS_CANRANGE ? new CANRange() : null;
     public final Drivetrain drivetrain = RobotIdentity.isTestbed()
         ? null
-        : new Drivetrain(Constants.Modules.createModuleArray(), driveController);
+        : new Drivetrain(Constants.Modules.createModuleArray(), driveController, canRange);
     public final Blinkin blinkin = RobotIdentity.isTestbed()
         ? null
         : new Blinkin(0, Constants.Blinkin.SolidColors.WHITE);

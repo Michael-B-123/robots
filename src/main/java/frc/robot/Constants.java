@@ -24,7 +24,6 @@ import frc.robot.Subsystems.SimTalonFXSwerveModule;
 import frc.robot.Subsystems.SparkMaxSwerveModule;
 import frc.robot.Subsystems.SwerveModule;
 import frc.robot.Subsystems.TalonFXSwerveModule;
-
 import java.util.List;
 
 public final class Constants {
@@ -79,10 +78,13 @@ public final class Constants {
     public static final int PigeonID = 13;
 
     // CANrange (Scrappy, on CANivore)
-    public static final int CANRangeID = 14;
-    public static final double ProximityThreshold = 1.0;
-    public static final double ProximityHysteresis = 0.01;
-    public static final double CANRangeToCenter = 0.25;
+    public static final class CANRange {
+        public static final int ID = 14;
+        public static final double ProximityThreshold = 1.0;
+        public static final double ProximityHysteresis = 0.01;
+        public static final double ToCenterMeters = 0.25;
+        public static final int MinSignalStrength = 2500;
+    }
 
     public static final class Modules {
         // Set false to run pure PID + acceleration limit on steering profiles (kV = 0)
