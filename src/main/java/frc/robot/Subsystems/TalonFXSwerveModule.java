@@ -135,7 +135,9 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
     @Override
     public void setTargetState(SwerveModuleState targetState) {
         Rotation2d currentAngle = Rotation2d.fromRotations(getModuleAngRotations());
-        targetState.optimize(currentAngle);
+        if (Math.abs(targetState.speedMetersPerSecond) >= 0.01) {
+            targetState.optimize(currentAngle);
+        }
         targetState.cosineScale(currentAngle);
 
         steerMotor.setControl(steerMotionMagicRequest.withPosition(targetState.angle.getRotations()));

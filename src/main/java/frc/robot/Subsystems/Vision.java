@@ -27,6 +27,7 @@ public class Vision {
     private record CameraSetup(PhotonCamera camera, PhotonPoseEstimator estimator) {}
     private final List<CameraSetup> cameras = new ArrayList<>();
     private final VisionSystemSim visionSim;
+    private int simTickCounter;
     private boolean hasReceivedVisionMeasurement;
 
     public Vision() {
@@ -43,13 +44,16 @@ public class Vision {
             ));
             if (visionSim != null) {
                 PhotonCameraSim cameraSim = new PhotonCameraSim(camera, new SimCameraProperties());
+                cameraSim.enableRawStream(false);
+                cameraSim.enableProcessedStream(false);
+                cameraSim.enableDrawWireframe(false);
                 visionSim.addCamera(cameraSim, cameraConfig.transform());
             }
         }
     }
 
     public void updateSim(Pose2d simPose) {
-        if (visionSim != null) {
+        if (visionSim != null && (simTickCounter++ % 3 == 0)) {
             visionSim.update(simPose);
         }
     }

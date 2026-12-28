@@ -104,7 +104,7 @@ public final class Constants {
         public static final double ScrappySteerVelocityConversionFactor = ScrappySteerGearRatio; // mechanism RPM
 
         public static final double ScrappySteerMaxMechanismRPM = 5676.0 * ScrappySteerGearRatio; // ~264.88 RPM
-        public static final double ScrappySteerKP = 1.5, ScrappySteerKI = 0, ScrappySteerKD = 0;
+        public static final double ScrappySteerKP = 1.5, ScrappySteerKI = 0, ScrappySteerKD = 0.01;
         // REVLib 2026 FeedForwardConfig.kV is in Volts per converted velocity unit (Volts / mechanism RPM)
         public static final double ScrappySteerKV = USE_STEER_FEEDFORWARD
             ? (DutyCycleToVoltage / ScrappySteerMaxMechanismRPM)
@@ -125,12 +125,12 @@ public final class Constants {
         public static final double MainSteerSensorToMechanismRatio = 1.0;
         public static final double MainSteerMaxMechanismRPS = 125.5 / MainSteerRotorToSensorRatio; // ~4.81 rot/s
 
-        public static final double MainSteerKP = 1.5 * DutyCycleToVoltage, MainSteerKI = 0, MainSteerKD = 0;
+        public static final double MainSteerKP = 10.0, MainSteerKI = 0, MainSteerKD = 0.1;
         public static final double MainSteerKV = USE_STEER_FEEDFORWARD
             ? (DutyCycleToVoltage / MainSteerMaxMechanismRPS)
             : 0.0;
-        public static final double MainMotionMagicCruiseVelocityRPS = 4.5;
-        public static final double MainMotionMagicAccelerationRPS2 = 90.0;
+        public static final double MainMotionMagicCruiseVelocityRPS = 3.0;
+        public static final double MainMotionMagicAccelerationRPS2 = 40.0;
 
         public static final double DriveMotorsLowSupplyCurrentLimit = 40;
         public static final double DriveMotorsHighSupplyCurrentLimit = 60;

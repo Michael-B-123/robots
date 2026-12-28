@@ -66,6 +66,7 @@ public class Drivetrain extends SubsystemBase {
     private final CANRange canRange;
 
     public final SwerveModule[] modules;
+    private final Rotation2d[] lastModuleAngles;
     private final SwerveDriveKinematics kinematics;
 
     private final PIDController visionForwardBackController = new PIDController(Constants.Drivetrain.TranslationKP, 0, 0);
@@ -109,6 +110,10 @@ public class Drivetrain extends SubsystemBase {
         IMU.optimizeBusUtilization();
 
         this.modules = modules;
+        lastModuleAngles = new Rotation2d[modules.length];
+        for (int i = 0; i < modules.length; i++) {
+            lastModuleAngles[i] = new Rotation2d();
+        }
         refreshCtreSignals();
 
         kinematics = new SwerveDriveKinematics(Constants.moduleLocations);
@@ -333,6 +338,7 @@ public class Drivetrain extends SubsystemBase {
 
         if (vision.update(poseEstimator, field, headingInitialized)) {
             headingInitialized = true;
+            resetGyro();
         }
 
         setHeadingOffset();
@@ -471,7 +477,14 @@ public class Drivetrain extends SubsystemBase {
         SwerveModuleState[] targetStates = kinematics.toSwerveModuleStates(chassisSpeeds);
         SwerveDriveKinematics.desaturateWheelSpeeds(targetStates, Constants.attainableMaxModuleSpeedMPS);
         for (int i = 0; i < modules.length; ++i) {
+            boolean isMoving = Math.abs(targetStates[i].speedMetersPerSecond) >= 0.01;
+            if (!isMoving) {
+                targetStates[i] = new SwerveModuleState(0.0, lastModuleAngles[i]);
+            }
             modules[i].setTargetState(targetStates[i]);
+            if (isMoving) {
+                lastModuleAngles[i] = targetStates[i].angle;
+            }
         }
         desiredSwerveStatesPublisher.set(targetStates);
     }
