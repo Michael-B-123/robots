@@ -1,57 +1,68 @@
 package frc.robot.Subsystems;
 
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.system.plant.LinearSystemId;
-import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj.simulation.DCMotorSim;
+import static edu.wpi.first.units.Units.Rotations;
+import static edu.wpi.first.units.Units.RotationsPerSecond;
+import static edu.wpi.first.units.Units.Volts;
+
+import com.ctre.phoenix6.sim.ChassisReference;
+import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.units.measure.AngularVelocity;
+import edu.wpi.first.units.measure.Voltage;
 import frc.robot.Constants;
+import org.ironmaple.simulation.drivesims.SwerveModuleSimulation;
+import org.ironmaple.simulation.motorsims.SimulatedMotorController;
 
 public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
-    private static final double DRIVE_GEARING = 1.0 / Constants.Modules.MainDriveGearRatio;
-
-    private final DCMotorSim driveSim;
-    private final DCMotorSim steerSim;
-
     public SimTalonFXSwerveModule(int driveMotorID, int steerMotorID, int encoderID) {
         super(driveMotorID, steerMotorID, encoderID);
-
-        DCMotor driveMotorModel = DCMotor.getKrakenX60(1);
-        driveSim = new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(driveMotorModel, Constants.Modules.SimDriveMOIKgM2, DRIVE_GEARING),
-            driveMotorModel
-        );
-
-        DCMotor steerMotorModel = DCMotor.getKrakenX44(1);
-        steerSim = new DCMotorSim(
-            LinearSystemId.createDCMotorSystem(steerMotorModel, Constants.Modules.SimSteerMOIKgM2, Constants.Modules.MainSteerRotorToSensorRatio),
-            steerMotorModel
-        );
+        driveMotor.getSimState().Orientation = ChassisReference.Clockwise_Positive;
+        steerMotor.getSimState().Orientation = ChassisReference.CounterClockwise_Positive;
+        moduleEncoder.getSimState().Orientation = ChassisReference.CounterClockwise_Positive;
     }
 
-    @Override
-    public void simulationPeriodic() {
-        double batteryVolts = RobotController.getBatteryVoltage();
-        var driveSimState = driveMotor.getSimState();
-        var steerSimState = steerMotor.getSimState();
-        var encoderSimState = moduleEncoder.getSimState();
+    public void attachSimulation(SwerveModuleSimulation moduleSim) {
+        moduleSim.useDriveMotorController(new SimulatedMotorController() {
+            @Override
+            public Voltage updateControlSignal(
+                Angle mechanismAngle,
+                AngularVelocity mechanismVelocity,
+                Angle encoderAngle,
+                AngularVelocity encoderVelocity
+            ) {
+                var driveSimState = driveMotor.getSimState();
+                driveSimState.setSupplyVoltage(Volts.of(Constants.Drivetrain.getSimBatteryVoltageVolts()));
+                driveSimState.setRawRotorPosition(encoderAngle.in(Rotations));
+                driveSimState.setRotorVelocity(encoderVelocity.in(RotationsPerSecond));
+                if (Constants.Drivetrain.isSimBatteryBrownedOut()) {
+                    return Volts.of(0.0);
+                }
+                return Volts.of(driveSimState.getMotorVoltage());
+            }
+        });
 
-        driveSimState.setSupplyVoltage(batteryVolts);
-        steerSimState.setSupplyVoltage(batteryVolts);
-        encoderSimState.setSupplyVoltage(batteryVolts);
+        moduleSim.useSteerMotorController(new SimulatedMotorController() {
+            @Override
+            public Voltage updateControlSignal(
+                Angle mechanismAngle,
+                AngularVelocity mechanismVelocity,
+                Angle encoderAngle,
+                AngularVelocity encoderVelocity
+            ) {
+                var steerSimState = steerMotor.getSimState();
+                var encoderSimState = moduleEncoder.getSimState();
+                Voltage batteryVoltage = Volts.of(Constants.Drivetrain.getSimBatteryVoltageVolts());
+                steerSimState.setSupplyVoltage(batteryVoltage);
+                encoderSimState.setSupplyVoltage(batteryVoltage);
 
-        driveSim.setInputVoltage(driveSimState.getMotorVoltage());
-        steerSim.setInputVoltage(steerSimState.getMotorVoltage());
-        driveSim.update(0.02);
-        steerSim.update(0.02);
-
-        driveSimState.setRawRotorPosition(driveSim.getAngularPositionRotations() * DRIVE_GEARING);
-        driveSimState.setRotorVelocity((driveSim.getAngularVelocityRPM() / 60.0) * DRIVE_GEARING);
-
-        double steerRotations = steerSim.getAngularPositionRotations();
-        double steerRPS = steerSim.getAngularVelocityRPM() / 60.0;
-        steerSimState.setRawRotorPosition(steerRotations * Constants.Modules.MainSteerRotorToSensorRatio);
-        steerSimState.setRotorVelocity(steerRPS * Constants.Modules.MainSteerRotorToSensorRatio);
-        encoderSimState.setRawPosition(steerRotations);
-        encoderSimState.setVelocity(steerRPS);
+                steerSimState.setRawRotorPosition(encoderAngle.in(Rotations));
+                steerSimState.setRotorVelocity(encoderVelocity.in(RotationsPerSecond));
+                encoderSimState.setRawPosition(mechanismAngle.in(Rotations));
+                encoderSimState.setVelocity(mechanismVelocity.in(RotationsPerSecond));
+                if (Constants.Drivetrain.isSimBatteryBrownedOut()) {
+                    return Volts.of(0.0);
+                }
+                return Volts.of(steerSimState.getMotorVoltage());
+            }
+        });
     }
 }

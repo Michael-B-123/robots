@@ -26,10 +26,10 @@ import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
-import edu.wpi.first.math.kinematics.SwerveDriveOdometry;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.math.util.Units;
+import edu.wpi.first.networktables.DoublePublisher;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.networktables.StructPublisher;
@@ -42,6 +42,7 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj.simulation.RoboRioSim;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj.sysid.SysIdRoutineLog;
@@ -57,6 +58,9 @@ import frc.robot.Utils;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.ironmaple.simulation.SimulatedArena;
+import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
+import org.ironmaple.simulation.seasonspecific.rebuilt2026.Arena2026Rebuilt;
 
 public class Drivetrain extends SubsystemBase {
     private final Pigeon2 IMU;
@@ -74,7 +78,7 @@ public class Drivetrain extends SubsystemBase {
     private final PIDController visionRotationsController = new PIDController(Constants.Drivetrain.RotationKP, 0, 0);
 
     private final SwerveDrivePoseEstimator poseEstimator;
-    private final SwerveDriveOdometry simOdometry;
+    private final SwerveDriveSimulation driveSim;
     private final Vision vision = new Vision();
     private boolean headingInitialized;
     private final Field2d field = new Field2d();
@@ -94,6 +98,18 @@ public class Drivetrain extends SubsystemBase {
     private final StructPublisher<ChassisSpeeds> measuredSpeedsPublisher =
         NetworkTableInstance.getDefault()
             .getStructTopic("Measured Speeds", ChassisSpeeds.struct)
+            .publish();
+    private final DoublePublisher measuredVxPublisher =
+        NetworkTableInstance.getDefault()
+            .getDoubleTopic("Measured Speeds/vx")
+            .publish();
+    private final DoublePublisher measuredVyPublisher =
+        NetworkTableInstance.getDefault()
+            .getDoubleTopic("Measured Speeds/vy")
+            .publish();
+    private final DoublePublisher measuredOmegaPublisher =
+        NetworkTableInstance.getDefault()
+            .getDoubleTopic("Measured Speeds/omega")
             .publish();
     private final StructPublisher<ChassisSpeeds> desiredSpeedsPublisher =
         NetworkTableInstance.getDefault()
@@ -122,11 +138,29 @@ public class Drivetrain extends SubsystemBase {
 
         Rotation2d initialGyro = getGyroscopeRotation();
         SwerveModulePosition[] initialPositions = getModulePositions();
+        Pose2d initialPose = RobotBase.isSimulation() ? Constants.Drivetrain.SimInitialPose : new Pose2d();
+
+        if (RobotBase.isSimulation()) {
+            SimulatedArena.overrideInstance(new Arena2026Rebuilt(Constants.Drivetrain.SimAddRampColliders));
+            driveSim = new SwerveDriveSimulation(Constants.Drivetrain.createDriveTrainSimConfig(), initialPose);
+            SimulatedArena.getInstance().addDriveTrainSimulation(driveSim);
+            for (int i = 0; i < modules.length; i++) {
+                if (modules[i] instanceof SimTalonFXSwerveModule simTalon) {
+                    simTalon.attachSimulation(driveSim.getModules()[i]);
+                } else if (modules[i] instanceof SimSparkMaxSwerveModule simSpark) {
+                    simSpark.attachSimulation(driveSim.getModules()[i]);
+                }
+            }
+            vision.resetSimPose(initialPose);
+        } else {
+            driveSim = null;
+        }
+
         poseEstimator = new SwerveDrivePoseEstimator(
             kinematics,
             initialGyro,
             initialPositions,
-            new Pose2d(),
+            initialPose,
             VecBuilder.fill(
                 Constants.Drivetrain.Odometry.PositionStdDev,
                 Constants.Drivetrain.Odometry.PositionStdDev,
@@ -134,9 +168,6 @@ public class Drivetrain extends SubsystemBase {
             ),
             VecBuilder.fill(999999, 999999, 999999)
         );
-        simOdometry = RobotBase.isSimulation()
-            ? new SwerveDriveOdometry(kinematics, initialGyro, initialPositions, new Pose2d())
-            : null;
 
         driveSysIdRoutine = new SysIdRoutine(
             new SysIdRoutine.Config(
@@ -276,7 +307,8 @@ public class Drivetrain extends SubsystemBase {
             visionForwardBackController.reset();
             visionSidewaysController.reset();
             visionRotationsController.reset();
-        });
+            field.getObject("targetPose").setPose(targetPose);
+        }).finallyDo(() -> field.getObject("targetPose").setPoses());
     }
 
     public Command aimAtTagPP(int tagId, Translation2d offset, Rotation2d theta) {
@@ -304,7 +336,10 @@ public class Drivetrain extends SubsystemBase {
 
             if (delta.getNorm() < 0.05) {
                 return rotErrorDeg >= 2.0
-                    ? driveToPose(targetPose).until(() -> isAtPose(targetPose)).finallyDo(() -> drive(new ChassisSpeeds()))
+                    ? driveToPose(targetPose).until(() -> isAtPose(targetPose)).finallyDo(() -> {
+                        drive(new ChassisSpeeds());
+                        field.getObject("targetPose").setPoses();
+                    })
                     : Commands.none();
             }
 
@@ -321,7 +356,9 @@ public class Drivetrain extends SubsystemBase {
             );
             path.preventFlipping = true;
 
-            return AutoBuilder.followPath(path);
+            return AutoBuilder.followPath(path)
+                .beforeStarting(() -> field.getObject("targetPose").setPose(targetPose))
+                .finallyDo(() -> field.getObject("targetPose").setPoses());
         }, Set.of(this));
     }
 
@@ -332,9 +369,6 @@ public class Drivetrain extends SubsystemBase {
         Rotation2d gyroRotation = getGyroscopeRotation();
         SwerveModulePosition[] modulePositions = getModulePositions();
         poseEstimator.update(gyroRotation, modulePositions);
-        if (simOdometry != null) {
-            simOdometry.update(gyroRotation, modulePositions);
-        }
 
         if (vision.update(poseEstimator, field, headingInitialized)) {
             headingInitialized = true;
@@ -345,7 +379,11 @@ public class Drivetrain extends SubsystemBase {
 
         field.setRobotPose(poseEstimator.getEstimatedPosition());
         pigeonNotConnectedAlert.set(!IMU.isConnected());
-        measuredSpeedsPublisher.set(getChassisSpeed());
+        ChassisSpeeds measuredSpeeds = getChassisSpeed();
+        measuredSpeedsPublisher.set(measuredSpeeds);
+        measuredVxPublisher.set(measuredSpeeds.vxMetersPerSecond);
+        measuredVyPublisher.set(measuredSpeeds.vyMetersPerSecond);
+        measuredOmegaPublisher.set(measuredSpeeds.omegaRadiansPerSecond);
         measuredSwerveStatesPublisher.set(getModuleStates());
         if (canRange != null) {
             canRange.update();
@@ -354,9 +392,18 @@ public class Drivetrain extends SubsystemBase {
 
     @Override
     public void simulationPeriodic() {
-        IMU.getSimState().addYaw(Math.toDegrees(getChassisSpeed().omegaRadiansPerSecond * 0.02));
-        if (simOdometry != null) {
-            vision.updateSim(simOdometry.getPoseMeters());
+        if (driveSim != null) {
+            SimulatedArena.getInstance().simulationPeriodic();
+            Constants.Drivetrain.updateSimBattery(0.02);
+            RoboRioSim.setVInVoltage(Constants.Drivetrain.getSimBatteryVoltageVolts());
+            SmartDashboard.putNumber("SimBattery/SoC (%)", Constants.Drivetrain.getSimBatterySoc() * 100.0);
+            SmartDashboard.putNumber("SimBattery/Resting Voltage (V)", Constants.Drivetrain.getSimBatteryRestingVolts());
+            SmartDashboard.putNumber("SimBattery/Resistance (Ohms)", Constants.Drivetrain.getSimBatteryResistanceOhms());
+            SmartDashboard.putBoolean("SimBattery/BrownedOut", Constants.Drivetrain.isSimBatteryBrownedOut());
+            IMU.getSimState().setRawYaw(driveSim.getGyroSimulation().getGyroReading().getDegrees());
+            Pose2d simPose = driveSim.getSimulatedDriveTrainPose();
+            field.getObject("sim true pose").setPose(simPose);
+            vision.updateSim(simPose);
         }
     }
 
@@ -368,9 +415,6 @@ public class Drivetrain extends SubsystemBase {
             Rotation2d targetRotation = getFieldRotationTransform();
             if (Math.abs(getPose().getRotation().minus(targetRotation).getRadians()) > 1e-3) {
                 poseEstimator.resetRotation(targetRotation);
-                if (simOdometry != null) {
-                    simOdometry.resetRotation(targetRotation);
-                }
             }
         }
     }
@@ -394,9 +438,6 @@ public class Drivetrain extends SubsystemBase {
         }
         Rotation2d currentGyro = getGyroscopeRotation();
         poseEstimator.resetPosition(currentGyro, getModulePositions(), pose);
-        if (simOdometry != null) {
-            simOdometry.resetPosition(currentGyro, getModulePositions(), pose);
-        }
     }
 
     public Pose2d getPose() {
@@ -404,10 +445,16 @@ public class Drivetrain extends SubsystemBase {
     }
 
     private void resetPose(Pose2d pose) {
-        if (simOdometry != null) {
-            simOdometry.resetPose(pose);
+        if (driveSim != null) {
+            driveSim.setSimulationWorldPose(pose);
+            driveSim.getGyroSimulation().setRotation(pose.getRotation());
+            IMU.getSimState().setRawYaw(pose.getRotation().getDegrees());
+            if (IMU.setYaw(pose.getRotation().getDegrees(), 0.05).isOK()) {
+                pigeonYaw.waitForUpdate(0.05);
+                pigeonYawRate.refresh();
+            }
             vision.resetSimPose(pose);
-            poseEstimator.resetPose(pose);
+            poseEstimator.resetPosition(getGyroscopeRotation(), getModulePositions(), pose);
             headingInitialized = true;
             return;
         }

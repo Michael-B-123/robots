@@ -1,5 +1,11 @@
 package frc.robot;
 
+import static edu.wpi.first.units.Units.Amps;
+import static edu.wpi.first.units.Units.KilogramSquareMeters;
+import static edu.wpi.first.units.Units.Kilograms;
+import static edu.wpi.first.units.Units.Meters;
+import static edu.wpi.first.units.Units.Volts;
+
 import com.ctre.phoenix6.CANBus;
 import com.pathplanner.lib.config.ModuleConfig;
 import com.pathplanner.lib.config.RobotConfig;
@@ -8,6 +14,7 @@ import edu.wpi.first.apriltag.AprilTagFieldLayout;
 import edu.wpi.first.apriltag.AprilTagFields;
 import edu.wpi.first.math.Matrix;
 import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
@@ -25,6 +32,10 @@ import frc.robot.Subsystems.SparkMaxSwerveModule;
 import frc.robot.Subsystems.SwerveModule;
 import frc.robot.Subsystems.TalonFXSwerveModule;
 import java.util.List;
+import org.ironmaple.simulation.drivesims.COTS;
+import org.ironmaple.simulation.drivesims.configs.DriveTrainSimulationConfig;
+import org.ironmaple.simulation.drivesims.configs.SwerveModuleSimulationConfig;
+import org.ironmaple.simulation.motorsims.SimulatedBattery;
 
 public final class Constants {
 
@@ -274,6 +285,126 @@ public final class Constants {
             return RobotIdentity.isScrappy()
                 ? createScrappyRobotConfig()
                 : createMainRobotConfig();
+        }
+
+        // MapleSim configuration (2026 Rebuilt arena)
+        public static final Pose2d SimInitialPose = new Pose2d(2.5, 4.0, new Rotation2d());
+        public static final boolean SimAddRampColliders = false;
+        public static final double SimBatteryNominalVolts = 13.0;
+        public static final double SimBatteryMinRestingVolts = 10.8;
+        public static final double SimBatteryCapacityAmpHours = 18.0; // Standard FRC battery; lower to test drain faster
+        public static final double SimBatteryBaseResistanceOhms = 0.015; // Tuned so fresh full-accel (~200A) sags to ~10.0V
+        public static final double SimBatteryIdleCurrentAmps = 2.0;
+        public static final double SimBatteryRippleAmplitudeVolts = 0.04; // Subtle idle ripple (~0.01-0.06V)
+        public static final double SimBrownoutThresholdVolts = 6.8;
+        public static final double SimBrownoutRecoveryVolts = 7.5;
+        private static final double SimBatteryFilterTauSeconds = 0.12;
+        private static final double SimSteerMOIKgM2 = 0.025; // Must be within MapleSim [0.005, 0.06] bounds
+
+        private static double simBatterySoc = 1.0;
+        private static double simBatteryFilteredAmps = 0.0;
+        private static double simBatteryRestingVolts = SimBatteryNominalVolts;
+        private static double simBatteryResistanceOhms = SimBatteryBaseResistanceOhms;
+        private static double simBatteryVoltageVolts = SimBatteryNominalVolts;
+        private static double simBatteryTimeSeconds = 0.0;
+        private static boolean simBatteryBrownedOut = false;
+
+        public static void updateSimBattery(double dtSeconds) {
+            simBatteryTimeSeconds += dtSeconds;
+            double rawAmps = Math.max(0.0, SimulatedBattery.getTotalCurrentDrawn().in(Amps));
+            double totalAmps = rawAmps + SimBatteryIdleCurrentAmps;
+            double alpha = Math.min(1.0, dtSeconds / Math.max(1e-4, SimBatteryFilterTauSeconds));
+            simBatteryFilteredAmps += alpha * (totalAmps - simBatteryFilteredAmps);
+
+            double capacityAmpSeconds = Math.max(1.0, SimBatteryCapacityAmpHours * 3600.0);
+            simBatterySoc = Math.max(0.0, simBatterySoc - (totalAmps * dtSeconds) / capacityAmpSeconds);
+
+            simBatteryRestingVolts = SimBatteryMinRestingVolts
+                + (SimBatteryNominalVolts - SimBatteryMinRestingVolts) * Math.pow(simBatterySoc, 0.7);
+            simBatteryResistanceOhms = SimBatteryBaseResistanceOhms * (1.0 + 1.5 * (1.0 - simBatterySoc));
+            double rippleVolts = SimBatteryRippleAmplitudeVolts
+                * (0.65 * Math.sin(2.0 * Math.PI * 0.37 * simBatteryTimeSeconds)
+                 + 0.35 * Math.sin(2.0 * Math.PI * 1.13 * simBatteryTimeSeconds));
+            simBatteryVoltageVolts = Math.max(
+                0.0,
+                Math.min(
+                    SimBatteryNominalVolts,
+                    simBatteryRestingVolts - simBatteryFilteredAmps * simBatteryResistanceOhms + rippleVolts
+                )
+            );
+
+            if (!simBatteryBrownedOut && simBatteryVoltageVolts < SimBrownoutThresholdVolts) {
+                simBatteryBrownedOut = true;
+            } else if (simBatteryBrownedOut && simBatteryVoltageVolts >= SimBrownoutRecoveryVolts) {
+                simBatteryBrownedOut = false;
+            }
+        }
+
+        public static void resetSimBattery() {
+            simBatterySoc = 1.0;
+            simBatteryFilteredAmps = 0.0;
+            simBatteryRestingVolts = SimBatteryNominalVolts;
+            simBatteryResistanceOhms = SimBatteryBaseResistanceOhms;
+            simBatteryVoltageVolts = SimBatteryNominalVolts;
+            simBatteryTimeSeconds = 0.0;
+            simBatteryBrownedOut = false;
+        }
+
+        public static double getSimBatteryVoltageVolts() {
+            return simBatteryVoltageVolts;
+        }
+
+        public static double getSimBatterySoc() {
+            return simBatterySoc;
+        }
+
+        public static double getSimBatteryRestingVolts() {
+            return simBatteryRestingVolts;
+        }
+
+        public static double getSimBatteryResistanceOhms() {
+            return simBatteryResistanceOhms;
+        }
+
+        public static boolean isSimBatteryBrownedOut() {
+            return simBatteryBrownedOut;
+        }
+
+        public static DriveTrainSimulationConfig createDriveTrainSimConfig() {
+            if (RobotIdentity.isScrappy()) {
+                return DriveTrainSimulationConfig.Default()
+                    .withRobotMass(Kilograms.of(ScrappyMassKg))
+                    .withBumperSize(Meters.of(ScrappyBumperSizeMeters), Meters.of(ScrappyBumperSizeMeters))
+                    .withCustomModuleTranslations(moduleLocations)
+                    .withGyro(COTS.ofPigeon2())
+                    .withSwerveModule(new SwerveModuleSimulationConfig(
+                        DCMotor.getNEO(1),
+                        DCMotor.getNEO(1),
+                        1.0 / Modules.ScrappyDriveGearRatio,
+                        1.0 / Modules.ScrappySteerGearRatio,
+                        Volts.of(0.1),
+                        Volts.of(0.1),
+                        Meters.of(Modules.ScrappyWheelDiameterMeters / 2.0),
+                        KilogramSquareMeters.of(SimSteerMOIKgM2),
+                        COTS.WHEELS.COLSONS.cof
+                    ));
+            }
+            return DriveTrainSimulationConfig.Default()
+                .withRobotMass(Kilograms.of(MainMassKg))
+                .withBumperSize(Meters.of(MainBumperLengthMeters), Meters.of(MainBumperWidthMeters))
+                .withCustomModuleTranslations(moduleLocations)
+                .withGyro(COTS.ofPigeon2())
+                .withSwerveModule(new SwerveModuleSimulationConfig(
+                    DCMotor.getKrakenX60(1),
+                    DCMotor.getKrakenX44(1),
+                    1.0 / Modules.MainDriveGearRatio,
+                    Modules.MainSteerRotorToSensorRatio,
+                    Volts.of(0.1),
+                    Volts.of(0.1),
+                    Meters.of(Modules.MainWheelDiameterMeters / 2.0),
+                    KilogramSquareMeters.of(SimSteerMOIKgM2),
+                    COTS.WHEELS.DEFAULT_NEOPRENE_TREAD.cof
+                ));
         }
     }
 

@@ -53,7 +53,7 @@ public class Vision {
     }
 
     public void updateSim(Pose2d simPose) {
-        if (visionSim != null && (simTickCounter++ % 3 == 0)) {
+        if (visionSim != null && (simTickCounter++ % 5 == 0)) {
             visionSim.update(simPose);
         }
     }
