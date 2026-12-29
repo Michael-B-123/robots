@@ -128,7 +128,8 @@ public class Drivetrain extends SubsystemBase {
         IMU = new Pigeon2(Constants.PigeonID, Constants.AnyCanivoreCANBus);
         pigeonYaw = IMU.getYaw(false);
         pigeonYawRate = IMU.getAngularVelocityZWorld(false);
-        BaseStatusSignal.setUpdateFrequencyForAll(Constants.OdometrySignalFrequencyHz, pigeonYaw, pigeonYawRate);
+        double odometryHz = RobotBase.isSimulation() ? 50.0 : Constants.OdometrySignalFrequencyHz;
+        BaseStatusSignal.setUpdateFrequencyForAll(odometryHz, pigeonYaw, pigeonYawRate);
         IMU.optimizeBusUtilization();
 
         this.modules = modules;
@@ -396,16 +397,20 @@ public class Drivetrain extends SubsystemBase {
         }
     }
 
+    private int simBatteryTelemetryCounter = 0;
+
     @Override
     public void simulationPeriodic() {
         if (driveSim != null) {
             SimulatedArena.getInstance().simulationPeriodic();
             Constants.Drivetrain.updateSimBattery(0.02);
             RoboRioSim.setVInVoltage(Constants.Drivetrain.getSimBatteryVoltageVolts());
-            SmartDashboard.putNumber("SimBattery/SoC (%)", Constants.Drivetrain.getSimBatterySoc() * 100.0);
-            SmartDashboard.putNumber("SimBattery/Resting Voltage (V)", Constants.Drivetrain.getSimBatteryRestingVolts());
-            SmartDashboard.putNumber("SimBattery/Resistance (Ohms)", Constants.Drivetrain.getSimBatteryResistanceOhms());
-            SmartDashboard.putBoolean("SimBattery/BrownedOut", Constants.Drivetrain.isSimBatteryBrownedOut());
+            if (simBatteryTelemetryCounter++ % 5 == 0) {
+                SmartDashboard.putNumber("SimBattery/SoC (%)", Constants.Drivetrain.getSimBatterySoc() * 100.0);
+                SmartDashboard.putNumber("SimBattery/Resting Voltage (V)", Constants.Drivetrain.getSimBatteryRestingVolts());
+                SmartDashboard.putNumber("SimBattery/Resistance (Ohms)", Constants.Drivetrain.getSimBatteryResistanceOhms());
+                SmartDashboard.putBoolean("SimBattery/BrownedOut", Constants.Drivetrain.isSimBatteryBrownedOut());
+            }
             IMU.getSimState().setRawYaw(driveSim.getGyroSimulation().getGyroReading().getDegrees());
             Pose2d simPose = driveSim.getSimulatedDriveTrainPose();
             field.getObject("sim true pose").setPose(simPose);

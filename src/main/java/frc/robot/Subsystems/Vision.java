@@ -43,7 +43,9 @@ public class Vision {
                 new PhotonPoseEstimator(Constants.Drivetrain.FieldLayout, cameraConfig.transform())
             ));
             if (visionSim != null) {
-                PhotonCameraSim cameraSim = new PhotonCameraSim(camera, new SimCameraProperties());
+                SimCameraProperties camProps = new SimCameraProperties();
+                camProps.setFPS(15.0);
+                PhotonCameraSim cameraSim = new PhotonCameraSim(camera, camProps);
                 cameraSim.enableRawStream(false);
                 cameraSim.enableProcessedStream(false);
                 cameraSim.enableDrawWireframe(false);
