@@ -116,14 +116,19 @@ public final class Constants {
 
         public static final double ScrappySteerFreeSpeedRPM = 5676.0;
         public static final double ScrappySteerMaxMechanismRPM = ScrappySteerFreeSpeedRPM * ScrappySteerGearRatio; // ~264.88 RPM
-        public static final double ScrappySteerKP = 1.5, ScrappySteerKI = 0, ScrappySteerKD = 0.01;
+        public static final double ScrappySteerKP = 3.5, ScrappySteerKI = 0, ScrappySteerKD = 0.03;
         // REVLib 2026 FeedForwardConfig.kV is in Volts per converted velocity unit (Volts / mechanism RPM)
         public static final double ScrappySteerKV = USE_STEER_FEEDFORWARD
             ? (DutyCycleToVoltage / ScrappySteerMaxMechanismRPM)
             : 0.0;
         public static final double ScrappyMaxMotionCruiseVelocityRPM = 250.0;
-        public static final double ScrappyMaxMotionMaxAccelRPMPerSec = 5000.0; // ~83.3 rot/s^2
+        public static final double ScrappyMaxMotionMaxAccelRPMPerSec = 7500.0; // ~125 rot/s^2
         public static final double ScrappyMaxMotionAllowedErrorRot = 0.005;
+
+        // Approx drive feedforward from MapleSim SysId (neutral-zone integral OLS, R^2 = 0.986); re-run on real robot
+        public static final double ScrappyDriveKS = 0.054;  // Volts
+        public static final double ScrappyDriveKV = 2.791;  // Volts / (m/s)
+        public static final double ScrappyDriveKA = 0.265;  // Volts / (m/s^2)
 
         // Main 2026 (SDS MK5n R3 + Kraken X60 drive / Kraken X44 steer + 4" Molded Spike wheels)
         public static final double MainWheelDiameterMeters = Units.inchesToMeters(4.0);

@@ -1,0 +1,37 @@
+{
+  "version": "2025.0",
+  "command": {
+    "type": "sequential",
+    "data": {
+      "commands": [
+        {
+          "type": "path",
+          "data": {
+            "pathName": "CenterToNorthTrench"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "NorthTrenchToCenterHub"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "CenterHubToCenterSweep"
+          }
+        },
+        {
+          "type": "path",
+          "data": {
+            "pathName": "CenterSweepToSouthTrenchReturn"
+          }
+        }
+      ]
+    }
+  },
+  "resetOdom": true,
+  "folder": null,
+  "choreoAuto": false
+}
