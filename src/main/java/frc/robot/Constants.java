@@ -310,7 +310,7 @@ public final class Constants {
 
         // MapleSim configuration (2026 Rebuilt arena)
         public static final Pose2d SimInitialPose = new Pose2d(2.5, 4.0, new Rotation2d());
-        public static final boolean SimAddRampColliders = true;
+        public static final boolean SimAddRampColliders = false;
         public static final double SimBatteryNominalVolts = 13.0;
         public static final double SimBatteryMinRestingVolts = 10.8;
         public static final double SimBatteryCapacityAmpHours = 18.0; // Standard FRC battery; lower to test drain faster
