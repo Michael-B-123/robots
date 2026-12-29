@@ -136,12 +136,17 @@ public final class Constants {
         public static final double MainSteerSensorToMechanismRatio = 1.0;
         public static final double MainSteerMaxMechanismRPS = 125.5 / MainSteerRotorToSensorRatio; // ~4.81 rot/s
 
-        public static final double MainSteerKP = 10.0, MainSteerKI = 0, MainSteerKD = 0.1;
+        public static final double MainSteerKP = 7.0, MainSteerKI = 0, MainSteerKD = 0.1;
         public static final double MainSteerKV = USE_STEER_FEEDFORWARD
             ? (DutyCycleToVoltage / MainSteerMaxMechanismRPS)
             : 0.0;
-        public static final double MainMotionMagicCruiseVelocityRPS = 3.0;
-        public static final double MainMotionMagicAccelerationRPS2 = 40.0;
+        public static final double MainMotionMagicCruiseVelocityRPS = 1.5;
+        public static final double MainMotionMagicAccelerationRPS2 = 15.0;
+
+        // Approx drive feedforward from MapleSim SysId (2512 samples, R^2 = 0.9999); re-run on real robot
+        public static final double MainDriveKS = 0.031;  // Volts
+        public static final double MainDriveKV = 2.260;  // Volts / (m/s)
+        public static final double MainDriveKA = 0.277;  // Volts / (m/s^2)
 
         public static final double DriveMotorsLowSupplyCurrentLimit = 40;
         public static final double DriveMotorsHighSupplyCurrentLimit = 60;
@@ -183,8 +188,8 @@ public final class Constants {
     }
 
     public static final class Drivetrain {
-        public static final double TranslationKP = 5.0;
-        public static final double RotationKP = 1.5;
+        public static final double TranslationKP = 6.5;
+        public static final double RotationKP = 5.0;
 
         public static final class Odometry {
             public static final double PositionStdDev = 0.1;
@@ -265,13 +270,19 @@ public final class Constants {
             );
         }
 
+        // PathPlanner's ModuleConfig treats motor current at (maxDriveSpeed, 12V) as friction (torqueLoss).
+        // Passing 5.45 m/s (~90% of Kraken X60's 6.057 m/s free speed @ 5.27:1) gives 38.46 A -> 3.926 N*m
+        // torqueLoss, leaving only 0.157 N*m (~0.24 m/s^2) under a 40 A limit. Use 6.00 m/s (~99% free speed)
+        // for RobotConfig while keeping MainMaxModuleSpeedMPS and path maxVelocity at 5.45 m/s.
+        public static final double MainPathPlannerMaxDriveSpeedMPS = 6.00;
+
         public static RobotConfig createMainRobotConfig() {
             return new RobotConfig(
                 MainMassKg,
                 MainMOIKgM2,
                 new ModuleConfig(
                     Modules.MainWheelDiameterMeters / 2.0,
-                    MainMaxModuleSpeedMPS,
+                    MainPathPlannerMaxDriveSpeedMPS,
                     1.2,
                     DCMotor.getKrakenX60(1).withReduction(1.0 / Modules.MainDriveGearRatio),
                     Modules.DriveMotorsLowSupplyCurrentLimit,
@@ -289,7 +300,7 @@ public final class Constants {
 
         // MapleSim configuration (2026 Rebuilt arena)
         public static final Pose2d SimInitialPose = new Pose2d(2.5, 4.0, new Rotation2d());
-        public static final boolean SimAddRampColliders = false;
+        public static final boolean SimAddRampColliders = true;
         public static final double SimBatteryNominalVolts = 13.0;
         public static final double SimBatteryMinRestingVolts = 10.8;
         public static final double SimBatteryCapacityAmpHours = 18.0; // Standard FRC battery; lower to test drain faster
