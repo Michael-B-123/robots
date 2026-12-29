@@ -73,9 +73,15 @@ public class Drivetrain extends SubsystemBase {
     private final Rotation2d[] lastModuleAngles;
     private final SwerveDriveKinematics kinematics;
 
-    private final PIDController visionForwardBackController = new PIDController(Constants.Drivetrain.TranslationKP, 0, 0);
-    private final PIDController visionSidewaysController = new PIDController(Constants.Drivetrain.TranslationKP, 0, 0);
-    private final PIDController visionRotationsController = new PIDController(Constants.Drivetrain.RotationKP, 0, 0);
+    private final PIDController visionForwardBackController = new PIDController(
+        Constants.Drivetrain.TranslationKP, 0, Constants.Drivetrain.AimTranslationKD
+    );
+    private final PIDController visionSidewaysController = new PIDController(
+        Constants.Drivetrain.TranslationKP, 0, Constants.Drivetrain.AimTranslationKD
+    );
+    private final PIDController visionRotationsController = new PIDController(
+        Constants.Drivetrain.RotationKP, 0, Constants.Drivetrain.AimRotationKD
+    );
 
     private final SwerveDrivePoseEstimator poseEstimator;
     private final SwerveDriveSimulation driveSim;

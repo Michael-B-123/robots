@@ -190,6 +190,9 @@ public final class Constants {
     public static final class Drivetrain {
         public static final double TranslationKP = 6.5;
         public static final double RotationKP = 5.0;
+        // Damping only for manual driveToPose/aimAtTag controllers (PathPlanner keeps kD = 0)
+        public static final double AimTranslationKD = 0.6;
+        public static final double AimRotationKD = 0.3;
 
         public static final class Odometry {
             public static final double PositionStdDev = 0.1;
