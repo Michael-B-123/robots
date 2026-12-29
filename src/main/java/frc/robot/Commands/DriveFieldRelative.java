@@ -38,7 +38,7 @@ public class DriveFieldRelative extends Command {
         SmartDashboard.putNumber("Raw Right X(Theta)", theta);
 
         double linearMag = Math.hypot(x, y);
-        if (linearMag < Constants.controllerDeadband) {
+        if (linearMag < Constants.ControllerDeadband) {
             x = 0.0;
             y = 0.0;
         } else {
@@ -47,14 +47,14 @@ public class DriveFieldRelative extends Command {
             x = (x / linearMag) * shapedMag;
             y = (y / linearMag) * shapedMag;
         }
-        theta = shapeAxis(Utils.deadband(theta, Constants.controllerDeadband), Constants.Drivetrain.RotationPow);
+        theta = shapeAxis(Utils.deadband(theta, Constants.ControllerDeadband), Constants.Drivetrain.RotationPow);
 
         double slowModeFactor = (controller.getLeftTriggerAxis() * Constants.Drivetrain.SlowFactor)
             + Constants.Drivetrain.SlowFactorOffset;
 
-        double vx = -(y * Constants.attainableMaxModuleSpeedMPS) / slowModeFactor;
-        double vy = -(x * Constants.attainableMaxModuleSpeedMPS) / slowModeFactor;
-        double omega = -(theta * Constants.attainableMaxRotationalVelocityRPS) / slowModeFactor;
+        double vx = -(y * Constants.AttainableMaxModuleSpeedMPS) / slowModeFactor;
+        double vy = -(x * Constants.AttainableMaxModuleSpeedMPS) / slowModeFactor;
+        double omega = -(theta * Constants.AttainableMaxRotationalVelocityRPS) / slowModeFactor;
 
         SmartDashboard.putNumber("vx", vx);
         SmartDashboard.putNumber("vy", vy);

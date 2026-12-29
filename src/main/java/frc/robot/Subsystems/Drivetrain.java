@@ -138,7 +138,7 @@ public class Drivetrain extends SubsystemBase {
         }
         refreshCtreSignals();
 
-        kinematics = new SwerveDriveKinematics(Constants.moduleLocations);
+        kinematics = new SwerveDriveKinematics(Constants.ModuleLocations);
         visionRotationsController.enableContinuousInput(-Math.PI, Math.PI);
         setDefaultCommand(new DriveFieldRelative(this, controller));
 
@@ -290,22 +290,22 @@ public class Drivetrain extends SubsystemBase {
     public Command driveToPose(Pose2d targetPose) {
         return run(() -> {
             Pose2d robotPose = getPose();
-            double deadband = Constants.Drivetrain.autoAimDeadband;
+            double deadband = Constants.Drivetrain.AutoAimDeadband;
 
             double forwardVelocity = Utils.clampMagnitude(
                 Utils.deadband(visionForwardBackController.calculate(robotPose.getX(), targetPose.getX()), deadband),
-                Constants.attainableMaxModuleSpeedMPS
+                Constants.AttainableMaxModuleSpeedMPS
             );
             double sidewaysVelocity = Utils.clampMagnitude(
                 Utils.deadband(visionSidewaysController.calculate(robotPose.getY(), targetPose.getY()), deadband),
-                Constants.attainableMaxModuleSpeedMPS
+                Constants.AttainableMaxModuleSpeedMPS
             );
             double angularVelocity = Utils.clampMagnitude(
                 Utils.deadband(
                     visionRotationsController.calculate(robotPose.getRotation().getRadians(), targetPose.getRotation().getRadians()),
                     deadband
                 ),
-                Constants.attainableMaxRotationalVelocityRPS
+                Constants.AttainableMaxRotationalVelocityRPS
             );
 
             driveFieldRelative(new ChassisSpeeds(forwardVelocity, sidewaysVelocity, angularVelocity), robotPose.getRotation());
@@ -528,7 +528,7 @@ public class Drivetrain extends SubsystemBase {
         chassisSpeeds = ChassisSpeeds.discretize(chassisSpeeds, 0.02);
         desiredSpeedsPublisher.set(chassisSpeeds);
         SwerveModuleState[] targetStates = kinematics.toSwerveModuleStates(chassisSpeeds);
-        SwerveDriveKinematics.desaturateWheelSpeeds(targetStates, Constants.attainableMaxModuleSpeedMPS);
+        SwerveDriveKinematics.desaturateWheelSpeeds(targetStates, Constants.AttainableMaxModuleSpeedMPS);
         for (int i = 0; i < modules.length; ++i) {
             boolean isMoving = Math.abs(targetStates[i].speedMetersPerSecond) >= 0.01;
             if (!isMoving) {

@@ -142,7 +142,7 @@ public class TalonFXSwerveModule extends SubsystemBase implements SwerveModule {
 
         steerMotor.setControl(steerMotionMagicRequest.withPosition(targetState.angle.getRotations()));
 
-        double clampedOutput = MathUtil.clamp(targetState.speedMetersPerSecond / Constants.attainableMaxModuleSpeedMPS, -1.0, 1.0);
+        double clampedOutput = MathUtil.clamp(targetState.speedMetersPerSecond / Constants.AttainableMaxModuleSpeedMPS, -1.0, 1.0);
         driveMotor.setControl(driveVoltageRequest.withOutput(clampedOutput * Constants.DutyCycleToVoltage));
     }
 

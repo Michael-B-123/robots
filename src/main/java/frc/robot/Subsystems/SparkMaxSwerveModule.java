@@ -144,7 +144,7 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
             ControlType.kMAXMotionPositionControl
         );
 
-        double clampedSpeed = MathUtil.clamp(targetState.speedMetersPerSecond / Constants.attainableMaxModuleSpeedMPS, -1.0, 1.0);
+        double clampedSpeed = MathUtil.clamp(targetState.speedMetersPerSecond / Constants.AttainableMaxModuleSpeedMPS, -1.0, 1.0);
         driveMotor.setVoltage(clampedSpeed * Constants.DutyCycleToVoltage);
     }
 

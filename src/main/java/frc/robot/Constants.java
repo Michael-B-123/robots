@@ -46,7 +46,7 @@ public final class Constants {
     }
 
     public static final double DutyCycleToVoltage = 12.0;
-    public static final double controllerDeadband = 0.15;
+    public static final double ControllerDeadband = 0.15;
 
     // CTRE CAN Bus & Status Signal Update Frequencies (Hz)
     // Pigeon 2, Scrappy's CANrange, and Main's TalonFXs/CANcoders are on the CANivore ("*"); Scrappy's CANcoders are on the roboRIO CAN bus
@@ -61,29 +61,29 @@ public final class Constants {
     public static final boolean USE_TEST_FIELD = false; // Set true when testing Tag 6 in shop
 
     // Chassis geometry in inches -> meters: Scrappy = 15.0" x 15.0" | Main 2026 = 18.16" deep x 25.25" wide
-    public static final double wheelBase = RobotIdentity.isScrappy()
+    public static final double WheelBase = RobotIdentity.isScrappy()
         ? Units.inchesToMeters(15.0)
         : Units.inchesToMeters(18.16);
 
-    public static final double trackWidth = RobotIdentity.isScrappy()
+    public static final double TrackWidth = RobotIdentity.isScrappy()
         ? Units.inchesToMeters(15.0)
         : Units.inchesToMeters(25.25);
 
-    public static final Translation2d[] moduleLocations = {
-        new Translation2d(wheelBase / 2.0, trackWidth / 2.0),   // Front Left  ++
-        new Translation2d(wheelBase / 2.0, -trackWidth / 2.0),  // Front Right +-
-        new Translation2d(-wheelBase / 2.0, trackWidth / 2.0),  // Rear Left   -+
-        new Translation2d(-wheelBase / 2.0, -trackWidth / 2.0)  // Rear Right  --
+    public static final Translation2d[] ModuleLocations = {
+        new Translation2d(WheelBase / 2.0, TrackWidth / 2.0),   // Front Left  ++
+        new Translation2d(WheelBase / 2.0, -TrackWidth / 2.0),  // Front Right +-
+        new Translation2d(-WheelBase / 2.0, TrackWidth / 2.0),  // Rear Left   -+
+        new Translation2d(-WheelBase / 2.0, -TrackWidth / 2.0)  // Rear Right  --
     };
 
     // Velocity constraints for swerve desaturation & open-loop scaling
     public static final double ScrappyMaxModuleSpeedMPS = 4.2;   // Below NEO 1.1 free speed (4.473 m/s @ 6.75:1)
     public static final double MainMaxModuleSpeedMPS = 5.45;     // ~90% of MK5n R3 Kraken X60 free speed
-    public static final double DriveBaseRadius = moduleLocations[0].getNorm();
-    public static final double attainableMaxModuleSpeedMPS = RobotIdentity.isScrappy()
+    public static final double DriveBaseRadius = ModuleLocations[0].getNorm();
+    public static final double AttainableMaxModuleSpeedMPS = RobotIdentity.isScrappy()
         ? ScrappyMaxModuleSpeedMPS
         : MainMaxModuleSpeedMPS;
-    public static final double attainableMaxRotationalVelocityRPS = attainableMaxModuleSpeedMPS / DriveBaseRadius;
+    public static final double AttainableMaxRotationalVelocityRPS = AttainableMaxModuleSpeedMPS / DriveBaseRadius;
 
     // Shared CAN IDs
     public static final int PigeonID = 13;
@@ -114,7 +114,8 @@ public final class Constants {
         public static final double ScrappySteerPositionConversionFactor = ScrappySteerGearRatio; // mechanism rotations
         public static final double ScrappySteerVelocityConversionFactor = ScrappySteerGearRatio; // mechanism RPM
 
-        public static final double ScrappySteerMaxMechanismRPM = 5676.0 * ScrappySteerGearRatio; // ~264.88 RPM
+        public static final double ScrappySteerFreeSpeedRPM = 5676.0;
+        public static final double ScrappySteerMaxMechanismRPM = ScrappySteerFreeSpeedRPM * ScrappySteerGearRatio; // ~264.88 RPM
         public static final double ScrappySteerKP = 1.5, ScrappySteerKI = 0, ScrappySteerKD = 0.01;
         // REVLib 2026 FeedForwardConfig.kV is in Volts per converted velocity unit (Volts / mechanism RPM)
         public static final double ScrappySteerKV = USE_STEER_FEEDFORWARD
@@ -134,7 +135,8 @@ public final class Constants {
         // MK5n azimuth reduction is 287/11:1 (~26.0909:1); CANcoder is on the 1:1 azimuth output shaft
         public static final double MainSteerRotorToSensorRatio = 287.0 / 11.0;
         public static final double MainSteerSensorToMechanismRatio = 1.0;
-        public static final double MainSteerMaxMechanismRPS = 125.5 / MainSteerRotorToSensorRatio; // ~4.81 rot/s
+        public static final double MainSteerFreeSpeedRPS = 125.5;
+        public static final double MainSteerMaxMechanismRPS = MainSteerFreeSpeedRPS / MainSteerRotorToSensorRatio; // ~4.81 rot/s
 
         public static final double MainSteerKP = 7.0, MainSteerKI = 0, MainSteerKD = 0.1;
         public static final double MainSteerKV = USE_STEER_FEEDFORWARD
@@ -152,9 +154,6 @@ public final class Constants {
         public static final double DriveMotorsHighSupplyCurrentLimit = 60;
         public static final double DriveMotorsHighSupplyCurrentSeconds = 1;
         public static final double SteerMotorsSupplyCurrentLimit = 20;
-
-        public static final double SimDriveMOIKgM2 = 0.025;
-        public static final double SimSteerMOIKgM2 = 0.004;
 
         // Shared Swerve CAN IDs
         public static final int FrontLeftDriveID  = 4, FrontLeftSteerID  = 5, FrontLeftEncoderID  = 6;
@@ -219,7 +218,7 @@ public final class Constants {
                     new Rotation3d(0, 0, 0)))
             );
 
-        public static final double autoAimDeadband = 0.05;
+        public static final double AutoAimDeadband = 0.05;
         public static final double TeleportationFilterMeters = 5.0;
 
         public static final List<AprilTag> TestTags = List.of(
@@ -257,6 +256,9 @@ public final class Constants {
         public static final double MainMOIKgM2 = (1.0 / 12.0) * MainMassKg
             * (MainBumperLengthMeters * MainBumperLengthMeters + MainBumperWidthMeters * MainBumperWidthMeters);
 
+        public static final double ScrappyWheelCOF = 0.9;
+        public static final double MainWheelCOF = 1.2;
+
         public static RobotConfig createScrappyRobotConfig() {
             return new RobotConfig(
                 ScrappyMassKg,
@@ -264,12 +266,12 @@ public final class Constants {
                 new ModuleConfig(
                     Modules.ScrappyWheelDiameterMeters / 2.0,
                     ScrappyMaxModuleSpeedMPS,
-                    0.9,
+                    ScrappyWheelCOF,
                     DCMotor.getNEO(1).withReduction(1.0 / Modules.ScrappyDriveGearRatio),
-                    40.0,
+                    Modules.DriveMotorsLowSupplyCurrentLimit,
                     1
                 ),
-                moduleLocations
+                ModuleLocations
             );
         }
 
@@ -286,12 +288,12 @@ public final class Constants {
                 new ModuleConfig(
                     Modules.MainWheelDiameterMeters / 2.0,
                     MainPathPlannerMaxDriveSpeedMPS,
-                    1.2,
+                    MainWheelCOF,
                     DCMotor.getKrakenX60(1).withReduction(1.0 / Modules.MainDriveGearRatio),
                     Modules.DriveMotorsLowSupplyCurrentLimit,
                     1
                 ),
-                moduleLocations
+                ModuleLocations
             );
         }
 
@@ -314,6 +316,8 @@ public final class Constants {
         public static final double SimBrownoutRecoveryVolts = 7.5;
         private static final double SimBatteryFilterTauSeconds = 0.12;
         private static final double SimSteerMOIKgM2 = 0.025; // Must be within MapleSim [0.005, 0.06] bounds
+        private static final double SimDriveFrictionVolts = 0.1;
+        private static final double SimSteerFrictionVolts = 0.1;
 
         private static double simBatterySoc = 1.0;
         private static double simBatteryFilteredAmps = 0.0;
@@ -389,15 +393,15 @@ public final class Constants {
                 return DriveTrainSimulationConfig.Default()
                     .withRobotMass(Kilograms.of(ScrappyMassKg))
                     .withBumperSize(Meters.of(ScrappyBumperSizeMeters), Meters.of(ScrappyBumperSizeMeters))
-                    .withCustomModuleTranslations(moduleLocations)
+                    .withCustomModuleTranslations(ModuleLocations)
                     .withGyro(COTS.ofPigeon2())
                     .withSwerveModule(new SwerveModuleSimulationConfig(
                         DCMotor.getNEO(1),
                         DCMotor.getNEO(1),
                         1.0 / Modules.ScrappyDriveGearRatio,
                         1.0 / Modules.ScrappySteerGearRatio,
-                        Volts.of(0.1),
-                        Volts.of(0.1),
+                        Volts.of(SimDriveFrictionVolts),
+                        Volts.of(SimSteerFrictionVolts),
                         Meters.of(Modules.ScrappyWheelDiameterMeters / 2.0),
                         KilogramSquareMeters.of(SimSteerMOIKgM2),
                         COTS.WHEELS.COLSONS.cof
@@ -406,15 +410,15 @@ public final class Constants {
             return DriveTrainSimulationConfig.Default()
                 .withRobotMass(Kilograms.of(MainMassKg))
                 .withBumperSize(Meters.of(MainBumperLengthMeters), Meters.of(MainBumperWidthMeters))
-                .withCustomModuleTranslations(moduleLocations)
+                .withCustomModuleTranslations(ModuleLocations)
                 .withGyro(COTS.ofPigeon2())
                 .withSwerveModule(new SwerveModuleSimulationConfig(
                     DCMotor.getKrakenX60(1),
                     DCMotor.getKrakenX44(1),
                     1.0 / Modules.MainDriveGearRatio,
                     Modules.MainSteerRotorToSensorRatio,
-                    Volts.of(0.1),
-                    Volts.of(0.1),
+                    Volts.of(SimDriveFrictionVolts),
+                    Volts.of(SimSteerFrictionVolts),
                     Meters.of(Modules.MainWheelDiameterMeters / 2.0),
                     KilogramSquareMeters.of(SimSteerMOIKgM2),
                     COTS.WHEELS.DEFAULT_NEOPRENE_TREAD.cof
