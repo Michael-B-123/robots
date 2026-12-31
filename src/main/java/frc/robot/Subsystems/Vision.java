@@ -44,7 +44,7 @@ public class Vision {
             ));
             if (visionSim != null) {
                 SimCameraProperties camProps = new SimCameraProperties();
-                camProps.setFPS(15.0);
+                camProps.setFPS(25.0);
                 PhotonCameraSim cameraSim = new PhotonCameraSim(camera, camProps);
                 cameraSim.enableRawStream(false);
                 cameraSim.enableProcessedStream(false);
@@ -55,7 +55,7 @@ public class Vision {
     }
 
     public void updateSim(Pose2d simPose) {
-        if (visionSim != null && (simTickCounter++ % 5 == 0)) {
+        if (visionSim != null && (simTickCounter++ % 2 == 0)) {
             visionSim.update(simPose);
         }
     }
