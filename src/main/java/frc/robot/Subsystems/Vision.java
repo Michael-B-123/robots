@@ -102,19 +102,27 @@ public class Vision {
                 Pose2d estPose = estimate.estimatedPose.toPose2d();
                 double xPose = estPose.getX();
                 double yPose = estPose.getY();
-                double distanceToCurrent = estPose.getTranslation().getDistance(poseEstimator.getEstimatedPosition().getTranslation());
+                Pose2d currentPose = poseEstimator.getEstimatedPosition();
+                double distanceToCurrent = estPose.getTranslation().getDistance(currentPose.getTranslation());
+                double fieldLength = Constants.Drivetrain.FieldLayout.getFieldLength();
+                double fieldWidth = Constants.Drivetrain.FieldLayout.getFieldWidth();
 
                 field.getObject("vision pose").setPose(estPose);
 
                 boolean noTargets = tagCount == 0;
                 boolean highAmbiguity = tagCount == 1 && singleTagAmbiguity > 0.2;
                 boolean invalidHeight = robotZHeight > 0.5;
+                boolean currentOutOfBounds =
+                    currentPose.getX() < 0 || currentPose.getX() > fieldLength ||
+                    currentPose.getY() < 0 || currentPose.getY() > fieldWidth;
                 boolean teleported = distanceToCurrent > Constants.Drivetrain.TeleportationFilterMeters
                     && hasReceivedVisionMeasurement
-                    && DriverStation.isEnabled();
+                    && DriverStation.isEnabled()
+                    && !currentOutOfBounds
+                    && tagCount < 2;
                 boolean outOfBounds =
-                    xPose < 0 || xPose > Constants.Drivetrain.FieldLayout.getFieldLength() ||
-                    yPose < 0 || yPose > Constants.Drivetrain.FieldLayout.getFieldWidth();
+                    xPose < 0 || xPose > fieldLength ||
+                    yPose < 0 || yPose > fieldWidth;
 
                 if (noTargets || highAmbiguity || invalidHeight || teleported || outOfBounds) {
                     continue;
