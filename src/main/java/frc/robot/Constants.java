@@ -116,7 +116,7 @@ public final class Constants {
 
         public static final double ScrappySteerFreeSpeedRPM = 5676.0;
         public static final double ScrappySteerMaxMechanismRPM = ScrappySteerFreeSpeedRPM * ScrappySteerGearRatio; // ~264.88 RPM
-        public static final double ScrappySteerKP = 3.5, ScrappySteerKI = 0, ScrappySteerKD = 0.03;
+        public static final double ScrappySteerKP = 6.0, ScrappySteerKI = 0, ScrappySteerKD = 0.06;
         // REVLib 2026 FeedForwardConfig.kV is in Volts per converted velocity unit (Volts / mechanism RPM)
         public static final double ScrappySteerKV = USE_STEER_FEEDFORWARD
             ? (DutyCycleToVoltage / ScrappySteerMaxMechanismRPM)
@@ -143,12 +143,12 @@ public final class Constants {
         public static final double MainSteerFreeSpeedRPS = 125.5;
         public static final double MainSteerMaxMechanismRPS = MainSteerFreeSpeedRPS / MainSteerRotorToSensorRatio; // ~4.81 rot/s
 
-        public static final double MainSteerKP = 7.0, MainSteerKI = 0, MainSteerKD = 0.1;
+        public static final double MainSteerKP = 24.0, MainSteerKI = 0, MainSteerKD = 0.45;
         public static final double MainSteerKV = USE_STEER_FEEDFORWARD
             ? (DutyCycleToVoltage / MainSteerMaxMechanismRPS)
             : 0.0;
-        public static final double MainMotionMagicCruiseVelocityRPS = 1.5;
-        public static final double MainMotionMagicAccelerationRPS2 = 15.0;
+        public static final double MainMotionMagicCruiseVelocityRPS = 2.2;
+        public static final double MainMotionMagicAccelerationRPS2 = 22.0;
 
         // Approx drive feedforward from MapleSim SysId (2512 samples, R^2 = 0.9999); re-run on real robot
         public static final double MainDriveKS = 0.031;  // Volts
@@ -195,8 +195,8 @@ public final class Constants {
         public static final double TranslationKP = 6.5;
         public static final double RotationKP = 5.5;
         // Damping only for manual driveToPose/aimAtTag controllers (PathPlanner keeps kD = 0)
-        public static final double AimTranslationKD = 0.6;
-        public static final double AimRotationKD = 0.3;
+        public static final double AimTranslationKD = RobotIdentity.isScrappy() ? 0.15 : 0.9;
+        public static final double AimRotationKD = RobotIdentity.isScrappy() ? 0.15 : 0.3;
 
         public static final class Odometry {
             public static final double PositionStdDev = 0.1;
