@@ -69,7 +69,7 @@ public class Vision {
         }
     }
 
-    public boolean hasReceivedMeasurement() {
+    public boolean getHasReceivedMeasurement() {
         return hasReceivedVisionMeasurement;
     }
 

@@ -470,7 +470,7 @@ public class Drivetrain extends SubsystemBase {
             return;
         }
 
-        if (!vision.hasReceivedMeasurement()) {
+        if (!vision.getHasReceivedMeasurement()) {
             poseEstimator.resetPose(pose);
             headingInitialized = true;
         } else if (!headingInitialized) {
