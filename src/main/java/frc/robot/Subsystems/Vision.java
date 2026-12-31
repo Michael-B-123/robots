@@ -137,31 +137,24 @@ public class Vision {
                     if (tagCount > 1 || Constants.USE_TEST_FIELD) {
                         poseEstimator.resetPose(estPose);
                         snappedHeading = true;
-                    }
-                    else {
+                    } else {
                         poseEstimator.resetTranslation(estPose.getTranslation());
                     }
                     hasReceivedVisionMeasurement = true;
-                    field.getObject("good vision pose").setPose(estPose);
-                    continue;
-                }
-
-                if (!headingInitialized && !snappedHeading && (tagCount > 1 || Constants.USE_TEST_FIELD)) {
+                } else if (!headingInitialized && !snappedHeading && (tagCount > 1 || Constants.USE_TEST_FIELD)) {
                     if (DriverStation.isDisabled()) {
                         poseEstimator.resetPose(estPose);
                     } else {
                         poseEstimator.resetRotation(estPose.getRotation());
                     }
                     snappedHeading = true;
-                    field.getObject("good vision pose").setPose(estPose);
-                    continue;
+                } else {
+                    poseEstimator.addVisionMeasurement(estPose, estimate.timestampSeconds, stdDevs);
+                    double lag = Timer.getFPGATimestamp() - estimate.timestampSeconds;
+                    SmartDashboard.putNumber("Vision Lag", lag);
                 }
 
-                poseEstimator.addVisionMeasurement(estPose, estimate.timestampSeconds, stdDevs);
                 field.getObject("good vision pose").setPose(estPose);
-
-                double lag = Timer.getFPGATimestamp() - estimate.timestampSeconds;
-                SmartDashboard.putNumber("Vision Lag", lag);
             }
         }
 
