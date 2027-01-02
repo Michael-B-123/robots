@@ -8,8 +8,8 @@
       },
       "prevControl": null,
       "nextControl": {
-        "x": 2.948,
-        "y": 4.719
+        "x": 2.5,
+        "y": 5.25
       },
       "isLocked": false,
       "linkedName": null
@@ -17,15 +17,15 @@
     {
       "anchor": {
         "x": 4.626,
-        "y": 5.559
+        "y": 5.6
       },
       "prevControl": {
-        "x": 3.6,
-        "y": 5.559
+        "x": 3.4,
+        "y": 5.6
       },
       "nextControl": {
-        "x": 6.748,
-        "y": 5.559
+        "x": 6.6,
+        "y": 5.6
       },
       "isLocked": false,
       "linkedName": null
@@ -49,15 +49,15 @@
     {
       "anchor": {
         "x": 11.915,
-        "y": 2.51
+        "y": 2.47
       },
       "prevControl": {
-        "x": 9.674,
-        "y": 2.616
+        "x": 9.9,
+        "y": 2.47
       },
       "nextControl": {
-        "x": 13.1,
-        "y": 2.454
+        "x": 13.15,
+        "y": 2.47
       },
       "isLocked": false,
       "linkedName": null
@@ -68,8 +68,8 @@
         "y": 4.035
       },
       "prevControl": {
-        "x": 13.811,
-        "y": 3.585
+        "x": 14.041,
+        "y": 2.82
       },
       "nextControl": null,
       "isLocked": false,
@@ -100,8 +100,18 @@
       },
       "rotationOffset": 0,
       "minWaypointRelativePos": 0,
+      "maxWaypointRelativePos": 1.65,
+      "name": "FaceFieldCenterStart"
+    },
+    {
+      "fieldPosition": {
+        "x": 8.271,
+        "y": 4.035
+      },
+      "rotationOffset": 0,
+      "minWaypointRelativePos": 2.35,
       "maxWaypointRelativePos": 4,
-      "name": "FaceFieldCenter"
+      "name": "FaceFieldCenterEnd"
     }
   ],
   "eventMarkers": [],

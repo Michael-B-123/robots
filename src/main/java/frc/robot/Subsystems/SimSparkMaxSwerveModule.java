@@ -15,6 +15,7 @@ import edu.wpi.first.units.measure.Voltage;
 import frc.robot.Constants;
 import org.ironmaple.simulation.SimulatedArena;
 import org.ironmaple.simulation.drivesims.SwerveModuleSimulation;
+import org.ironmaple.simulation.motorsims.SimulatedBattery;
 import org.ironmaple.simulation.motorsims.SimulatedMotorController;
 
 public class SimSparkMaxSwerveModule extends SparkMaxSwerveModule {
@@ -42,12 +43,9 @@ public class SimSparkMaxSwerveModule extends SparkMaxSwerveModule {
                 Angle encoderAngle,
                 AngularVelocity encoderVelocity
             ) {
-                double batteryVolts = Constants.Drivetrain.getSimBatteryVoltageVolts();
+                double batteryVolts = SimulatedBattery.getBatteryVoltage().in(Volts);
                 double driveVelocityMPS = mechanismVelocity.in(RadiansPerSecond) * wheelRadiusMeters;
                 driveSparkSim.iterate(driveVelocityMPS, batteryVolts, dtSeconds);
-                if (Constants.Drivetrain.isSimBatteryBrownedOut()) {
-                    return Volts.of(0.0);
-                }
                 return Volts.of(driveSparkSim.getAppliedOutput() * batteryVolts);
             }
         });
@@ -60,17 +58,15 @@ public class SimSparkMaxSwerveModule extends SparkMaxSwerveModule {
                 Angle encoderAngle,
                 AngularVelocity encoderVelocity
             ) {
-                double batteryVolts = Constants.Drivetrain.getSimBatteryVoltageVolts();
+                double batteryVolts = SimulatedBattery.getBatteryVoltage().in(Volts);
                 double steerMechRPM = mechanismVelocity.in(RPM);
                 steerSparkSim.iterate(steerMechRPM, batteryVolts, dtSeconds);
+                steerSparkSim.setPosition(mechanismAngle.in(Rotations));
 
                 var encoderSimState = moduleEncoder.getSimState();
                 encoderSimState.setSupplyVoltage(batteryVolts);
                 encoderSimState.setRawPosition(mechanismAngle.in(Rotations));
                 encoderSimState.setVelocity(mechanismVelocity.in(RotationsPerSecond));
-                if (Constants.Drivetrain.isSimBatteryBrownedOut()) {
-                    return Volts.of(0.0);
-                }
                 return Volts.of(steerSparkSim.getAppliedOutput() * batteryVolts);
             }
         });

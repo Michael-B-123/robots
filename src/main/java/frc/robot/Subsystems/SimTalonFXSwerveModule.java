@@ -5,11 +5,12 @@ import static edu.wpi.first.units.Units.RotationsPerSecond;
 import static edu.wpi.first.units.Units.Volts;
 
 import com.ctre.phoenix6.sim.ChassisReference;
+import com.ctre.phoenix6.sim.TalonFXSimState;
 import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Voltage;
-import frc.robot.Constants;
 import org.ironmaple.simulation.drivesims.SwerveModuleSimulation;
+import org.ironmaple.simulation.motorsims.SimulatedBattery;
 import org.ironmaple.simulation.motorsims.SimulatedMotorController;
 
 public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
@@ -17,6 +18,7 @@ public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
         super(driveMotorID, steerMotorID, encoderID);
         driveMotor.getSimState().Orientation = ChassisReference.Clockwise_Positive;
         steerMotor.getSimState().Orientation = ChassisReference.CounterClockwise_Positive;
+        steerMotor.getSimState().setMotorType(TalonFXSimState.MotorType.KrakenX44);
         moduleEncoder.getSimState().Orientation = ChassisReference.CounterClockwise_Positive;
     }
 
@@ -30,12 +32,9 @@ public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
                 AngularVelocity encoderVelocity
             ) {
                 var driveSimState = driveMotor.getSimState();
-                driveSimState.setSupplyVoltage(Volts.of(Constants.Drivetrain.getSimBatteryVoltageVolts()));
+                driveSimState.setSupplyVoltage(SimulatedBattery.getBatteryVoltage());
                 driveSimState.setRawRotorPosition(encoderAngle.in(Rotations));
                 driveSimState.setRotorVelocity(encoderVelocity.in(RotationsPerSecond));
-                if (Constants.Drivetrain.isSimBatteryBrownedOut()) {
-                    return Volts.of(0.0);
-                }
                 return Volts.of(driveSimState.getMotorVoltage());
             }
         });
@@ -50,7 +49,7 @@ public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
             ) {
                 var steerSimState = steerMotor.getSimState();
                 var encoderSimState = moduleEncoder.getSimState();
-                Voltage batteryVoltage = Volts.of(Constants.Drivetrain.getSimBatteryVoltageVolts());
+                Voltage batteryVoltage = SimulatedBattery.getBatteryVoltage();
                 steerSimState.setSupplyVoltage(batteryVoltage);
                 encoderSimState.setSupplyVoltage(batteryVoltage);
 
@@ -58,9 +57,6 @@ public class SimTalonFXSwerveModule extends TalonFXSwerveModule {
                 steerSimState.setRotorVelocity(encoderVelocity.in(RotationsPerSecond));
                 encoderSimState.setRawPosition(mechanismAngle.in(Rotations));
                 encoderSimState.setVelocity(mechanismVelocity.in(RotationsPerSecond));
-                if (Constants.Drivetrain.isSimBatteryBrownedOut()) {
-                    return Volts.of(0.0);
-                }
                 return Volts.of(steerSimState.getMotorVoltage());
             }
         });

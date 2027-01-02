@@ -44,8 +44,8 @@ public class Vision {
             ));
             if (visionSim != null) {
                 SimCameraProperties camProps = new SimCameraProperties();
-                camProps.setFPS(25.0);
-                PhotonCameraSim cameraSim = new PhotonCameraSim(camera, camProps);
+                camProps.setFPS(30.0);
+                PhotonCameraSim cameraSim = new PhotonCameraSim(camera, camProps, Constants.Drivetrain.FieldLayout);
                 cameraSim.enableRawStream(false);
                 cameraSim.enableProcessedStream(false);
                 cameraSim.enableDrawWireframe(false);
@@ -97,7 +97,9 @@ public class Vision {
                 EstimatedRobotPose estimate = visionEstimate.get();
                 var targets = estimate.targetsUsed;
                 int tagCount = targets.size();
-                double singleTagAmbiguity = tagCount > 0 ? Math.abs(targets.get(0).getPoseAmbiguity()) : 1.0;
+                boolean isMultiTag = estimate.strategy == PhotonPoseEstimator.PoseStrategy.MULTI_TAG_PNP_ON_COPROCESSOR;
+                PhotonTrackedTarget bestSingleTag = findLowestAmbiguityTarget(targets);
+                double singleTagAmbiguity = bestSingleTag != null ? Math.abs(bestSingleTag.getPoseAmbiguity()) : 1.0;
                 double robotZHeight = Math.abs(estimate.estimatedPose.getZ());
                 Pose2d estPose = estimate.estimatedPose.toPose2d();
                 double xPose = estPose.getX();
@@ -110,7 +112,7 @@ public class Vision {
                 field.getObject("vision pose").setPose(estPose);
 
                 boolean noTargets = tagCount == 0;
-                boolean highAmbiguity = tagCount == 1 && singleTagAmbiguity > 0.2;
+                boolean highAmbiguity = !isMultiTag && singleTagAmbiguity > 0.2;
                 boolean invalidHeight = robotZHeight > 0.5;
                 boolean currentOutOfBounds =
                     currentPose.getX() < 0 || currentPose.getX() > fieldLength ||
@@ -119,7 +121,7 @@ public class Vision {
                     && hasReceivedVisionMeasurement
                     && DriverStation.isEnabled()
                     && !currentOutOfBounds
-                    && tagCount < 2;
+                    && !isMultiTag;
                 boolean outOfBounds =
                     xPose < 0 || xPose > fieldLength ||
                     yPose < 0 || yPose > fieldWidth;
@@ -128,20 +130,20 @@ public class Vision {
                     continue;
                 }
 
-                Matrix<N3, N1> stdDevs = getStdDevs(estimate, targets);
+                Matrix<N3, N1> stdDevs = getStdDevs(estimate, targets, isMultiTag, bestSingleTag);
                 if (stdDevs.get(0, 0) == Double.MAX_VALUE) {
                     continue;
                 }
 
                 if (!hasReceivedVisionMeasurement) {
-                    if (tagCount > 1 || Constants.USE_TEST_FIELD) {
+                    if (isMultiTag || Constants.USE_TEST_FIELD) {
                         poseEstimator.resetPose(estPose);
                         snappedHeading = true;
                     } else {
                         poseEstimator.resetTranslation(estPose.getTranslation());
                     }
                     hasReceivedVisionMeasurement = true;
-                } else if (!headingInitialized && !snappedHeading && (tagCount > 1 || Constants.USE_TEST_FIELD)) {
+                } else if (!headingInitialized && !snappedHeading && (isMultiTag || Constants.USE_TEST_FIELD)) {
                     if (DriverStation.isDisabled()) {
                         poseEstimator.resetPose(estPose);
                     } else {
@@ -161,8 +163,43 @@ public class Vision {
         return snappedHeading;
     }
 
-    private Matrix<N3, N1> getStdDevs(EstimatedRobotPose estimatedPose, List<PhotonTrackedTarget> targets) {
-        var estStdDevs = Constants.Drivetrain.SingleTagStdDevs;
+    private PhotonTrackedTarget findLowestAmbiguityTarget(List<PhotonTrackedTarget> targets) {
+        PhotonTrackedTarget best = null;
+        double bestAmbiguity = Double.MAX_VALUE;
+        for (var target : targets) {
+            double amb = target.getPoseAmbiguity();
+            if (amb != -1.0 && amb < bestAmbiguity) {
+                bestAmbiguity = amb;
+                best = target;
+            }
+        }
+        return best;
+    }
+
+    private Matrix<N3, N1> getStdDevs(
+        EstimatedRobotPose estimatedPose,
+        List<PhotonTrackedTarget> targets,
+        boolean isMultiTag,
+        PhotonTrackedTarget bestSingleTag
+    ) {
+        var maxStdDevs = VecBuilder.fill(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE);
+        Pose2d estPose2d = estimatedPose.estimatedPose.toPose2d();
+
+        if (!isMultiTag) {
+            if (bestSingleTag == null) {
+                return maxStdDevs;
+            }
+            var tagPose = Constants.Drivetrain.FieldLayout.getTagPose(bestSingleTag.getFiducialId());
+            if (tagPose.isEmpty()) {
+                return maxStdDevs;
+            }
+            double dist = tagPose.get().toPose2d().getTranslation().getDistance(estPose2d.getTranslation());
+            if (dist > 4) {
+                return maxStdDevs;
+            }
+            return Constants.Drivetrain.SingleTagStdDevs.times(1 + (dist * dist / 30));
+        }
+
         int numTags = 0;
         double avgDist = 0;
 
@@ -176,21 +213,18 @@ public class Vision {
                 .get()
                 .toPose2d()
                 .getTranslation()
-                .getDistance(estimatedPose.estimatedPose.toPose2d().getTranslation());
+                .getDistance(estPose2d.getTranslation());
         }
 
-        if (numTags > 0) {
-            avgDist /= numTags;
-            if (numTags > 1) {
-                estStdDevs = Constants.Drivetrain.MultiTagStdDevs;
-            }
-            if (numTags == 1 && avgDist > 4) {
-                estStdDevs = VecBuilder.fill(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE);
-            } else {
-                estStdDevs = estStdDevs.times(1 + (avgDist * avgDist / 30));
-            }
+        if (numTags == 0) {
+            return maxStdDevs;
         }
 
-        return estStdDevs;
+        avgDist /= numTags;
+        var estStdDevs = numTags > 1 ? Constants.Drivetrain.MultiTagStdDevs : Constants.Drivetrain.SingleTagStdDevs;
+        if (numTags == 1 && avgDist > 4) {
+            return maxStdDevs;
+        }
+        return estStdDevs.times(1 + (avgDist * avgDist / 30));
     }
 }

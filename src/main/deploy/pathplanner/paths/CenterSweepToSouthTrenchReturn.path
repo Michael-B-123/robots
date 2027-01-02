@@ -8,8 +8,8 @@
       },
       "prevControl": null,
       "nextControl": {
-        "x": 7.906,
-        "y": 2.577
+        "x": 8.2,
+        "y": 2.4
       },
       "isLocked": false,
       "linkedName": null
@@ -17,14 +17,14 @@
     {
       "anchor": {
         "x": 7.6,
-        "y": 0.64
+        "y": 0.9
       },
       "prevControl": {
-        "x": 8.666,
-        "y": 1.493
+        "x": 8.2,
+        "y": 1.35
       },
       "nextControl": {
-        "x": 5.579,
+        "x": 6.9,
         "y": 0.64
       },
       "isLocked": false,
@@ -32,15 +32,15 @@
     },
     {
       "anchor": {
-        "x": 6,
+        "x": 6.0,
         "y": 0.64
       },
       "prevControl": {
-        "x": 6.2,
+        "x": 6.5,
         "y": 0.64
       },
       "nextControl": {
-        "x": 4.648,
+        "x": 5.0,
         "y": 0.64
       },
       "isLocked": false,
@@ -52,12 +52,12 @@
         "y": 0.64
       },
       "prevControl": {
-        "x": 3.739,
-        "y": 0.417
+        "x": 4.2,
+        "y": 0.64
       },
       "nextControl": {
-        "x": 2.851,
-        "y": 0.785
+        "x": 2.7,
+        "y": 0.64
       },
       "isLocked": false,
       "linkedName": null
@@ -68,15 +68,20 @@
         "y": 1.77
       },
       "prevControl": {
-        "x": 2.519,
-        "y": 1.162
+        "x": 2.6,
+        "y": 1.17
       },
       "nextControl": null,
       "isLocked": false,
       "linkedName": null
     }
   ],
-  "rotationTargets": [],
+  "rotationTargets": [
+    {
+      "waypointRelativePos": 2.0,
+      "rotationDegrees": 0.0
+    }
+  ],
   "constraintZones": [
     {
       "name": "Trench Alignment",

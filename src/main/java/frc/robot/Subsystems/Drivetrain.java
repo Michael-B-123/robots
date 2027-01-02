@@ -42,7 +42,6 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotBase;
-import edu.wpi.first.wpilibj.simulation.RoboRioSim;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj.sysid.SysIdRoutineLog;
@@ -60,6 +59,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.ironmaple.simulation.SimulatedArena;
 import org.ironmaple.simulation.drivesims.SwerveDriveSimulation;
+import org.ironmaple.simulation.motorsims.SimulatedBattery;
 import org.ironmaple.simulation.seasonspecific.rebuilt2026.Arena2026Rebuilt;
 
 public class Drivetrain extends SubsystemBase {
@@ -150,6 +150,14 @@ public class Drivetrain extends SubsystemBase {
         if (RobotBase.isSimulation()) {
             SimulatedArena.overrideInstance(new Arena2026Rebuilt(Constants.Drivetrain.SimAddRampColliders));
             driveSim = new SwerveDriveSimulation(Constants.Drivetrain.createDriveTrainSimConfig(), initialPose);
+            driveSim.getGyroSimulation().setRotation(initialPose.getRotation());
+            var imuSim = IMU.getSimState();
+            imuSim.setSupplyVoltage(SimulatedBattery.getBatteryVoltage());
+            imuSim.setRawYaw(initialPose.getRotation().getDegrees());
+            imuSim.setAngularVelocityZ(0.0);
+            pigeonYaw.waitForUpdate(0.05);
+            pigeonYawRate.refresh();
+            initialGyro = getGyroscopeRotation();
             SimulatedArena.getInstance().addDriveTrainSimulation(driveSim);
             for (int i = 0; i < modules.length; i++) {
                 if (modules[i] instanceof SimTalonFXSwerveModule simTalon) {
@@ -379,7 +387,6 @@ public class Drivetrain extends SubsystemBase {
 
         if (vision.update(poseEstimator, field, headingInitialized)) {
             headingInitialized = true;
-            resetGyro();
         }
 
         setHeadingOffset();
@@ -397,21 +404,14 @@ public class Drivetrain extends SubsystemBase {
         }
     }
 
-    private int simBatteryTelemetryCounter = 0;
-
     @Override
     public void simulationPeriodic() {
         if (driveSim != null) {
             SimulatedArena.getInstance().simulationPeriodic();
-            Constants.Drivetrain.updateSimBattery(0.02);
-            RoboRioSim.setVInVoltage(Constants.Drivetrain.getSimBatteryVoltageVolts());
-            if (simBatteryTelemetryCounter++ % 5 == 0) {
-                SmartDashboard.putNumber("SimBattery/SoC (%)", Constants.Drivetrain.getSimBatterySoc() * 100.0);
-                SmartDashboard.putNumber("SimBattery/Resting Voltage (V)", Constants.Drivetrain.getSimBatteryRestingVolts());
-                SmartDashboard.putNumber("SimBattery/Resistance (Ohms)", Constants.Drivetrain.getSimBatteryResistanceOhms());
-                SmartDashboard.putBoolean("SimBattery/BrownedOut", Constants.Drivetrain.isSimBatteryBrownedOut());
-            }
-            IMU.getSimState().setRawYaw(driveSim.getGyroSimulation().getGyroReading().getDegrees());
+            var imuSim = IMU.getSimState();
+            imuSim.setSupplyVoltage(SimulatedBattery.getBatteryVoltage());
+            imuSim.setRawYaw(driveSim.getGyroSimulation().getGyroReading().getDegrees());
+            imuSim.setAngularVelocityZ(driveSim.getGyroSimulation().getMeasuredAngularVelocity());
             Pose2d simPose = driveSim.getSimulatedDriveTrainPose();
             field.getObject("sim true pose").setPose(simPose);
             vision.updateSim(simPose);
@@ -458,25 +458,25 @@ public class Drivetrain extends SubsystemBase {
     private void resetPose(Pose2d pose) {
         if (driveSim != null) {
             driveSim.setSimulationWorldPose(pose);
+            driveSim.setAngularVelocity(0.0);
             driveSim.getGyroSimulation().setRotation(pose.getRotation());
-            IMU.getSimState().setRawYaw(pose.getRotation().getDegrees());
+            var imuSim = IMU.getSimState();
+            imuSim.setSupplyVoltage(SimulatedBattery.getBatteryVoltage());
+            imuSim.setRawYaw(pose.getRotation().getDegrees());
+            imuSim.setAngularVelocityZ(0.0);
+            pigeonYaw.waitForUpdate(0.05);
             if (IMU.setYaw(pose.getRotation().getDegrees(), 0.05).isOK()) {
                 pigeonYaw.waitForUpdate(0.05);
-                pigeonYawRate.refresh();
             }
+            pigeonYawRate.refresh();
             vision.resetSimPose(pose);
             poseEstimator.resetPosition(getGyroscopeRotation(), getModulePositions(), pose);
             headingInitialized = true;
             return;
         }
 
-        if (!vision.getHasReceivedMeasurement()) {
-            poseEstimator.resetPose(pose);
-            headingInitialized = true;
-        } else if (!headingInitialized) {
-            poseEstimator.resetRotation(pose.getRotation());
-            headingInitialized = true;
-        }
+        poseEstimator.resetPose(pose);
+        headingInitialized = true;
     }
 
     public Command resetVisionFilter() {

@@ -25,6 +25,7 @@ import edu.wpi.first.util.sendable.SendableBuilder;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
@@ -73,8 +74,9 @@ public class SparkMaxSwerveModule extends SubsystemBase implements SwerveModule 
 
         encoderAbsolutePosition = moduleEncoder.getAbsolutePosition(false);
         encoderVelocity = moduleEncoder.getVelocity(false);
+        double odometryHz = RobotBase.isSimulation() ? 50.0 : Constants.RioOdometrySignalFrequencyHz;
         BaseStatusSignal.setUpdateFrequencyForAll(
-            Constants.RioOdometrySignalFrequencyHz,
+            odometryHz,
             encoderAbsolutePosition,
             encoderVelocity
         );
